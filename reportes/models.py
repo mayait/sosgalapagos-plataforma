@@ -119,6 +119,12 @@ class Colaborador(models.Model):
     def __str__(self):
         return f"{self.nombre or 'Sin nombre'} · {self.puntos} puntos"
 
+    @property
+    def apodo_publico(self):
+        """Lo único que se muestra en público: el apodo que la persona eligió o, si no eligió ninguno
+        (o coordinación lo ocultó), «Vecino»."""
+        return self.nombre if self.nombre and self.visible else "Vecino"
+
 
 class SuscripcionPush(models.Model):
     """Un navegador o una app instalada que pidió recibir avisos."""

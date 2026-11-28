@@ -80,7 +80,8 @@ def limpiar_nombre(nombre):
 
 
 def tabla_de_puntos(limite=50):
-    return Colaborador.objects.filter(visible=True, puntos__gt=0).exclude(nombre="")[:limite]
+    # Todos los que suman puntos: con su apodo o, si no eligieron uno (o se ocultó), como «Vecino».
+    return Colaborador.objects.filter(puntos__gt=0)[:limite]
 
 
 def buscar_duplicado(tipo, punto, ahora=None):

@@ -292,14 +292,16 @@ def prueba_publicar_suma_puntos_y_guarda_el_nombre(client):
     assert "Lucía" in tabla and "<b>12</b>" in tabla
 
 
-def prueba_la_tabla_no_muestra_a_quien_no_dio_nombre_ni_telefonos(client):
+def prueba_la_tabla_muestra_como_vecino_a_quien_no_dio_nombre_y_nunca_telefonos(client):
     client.post("/riesgos/reportar/", DATOS)
     otro = client.__class__()
     otro.post("/riesgos/reportar/", {**DATOS, "lat": "-0.7300", "nombre": "0991234567"})  # un teléfono no es un nombre
     from reportes.models import Colaborador
 
     assert Colaborador.objects.count() == 2 and not Colaborador.objects.exclude(nombre="").exists()
-    assert "Todavía no hay nadie" in client.get("/riesgos/puntos/").content.decode()
+    html = client.get("/riesgos/puntos/").content.decode()
+    assert "0991234567" not in html
+    assert all(c.apodo_publico == "Vecino" for c in Colaborador.objects.all())
 
 
 def prueba_un_lugar_de_donacion_pide_telefono_de_contacto(client):
@@ -633,3 +635,16 @@ def prueba_un_boletin_leido_solo_tiene_visor_con_volver_y_enlace_al_original(cli
     assert 'href="https://inamhi.test/91.pdf" target="_blank" rel="noopener"' in html and "Resumen automático" in html
     assert client.get("/riesgos/boletin/999999/").status_code == 404
 
+
+
+@pytest.mark.django_db
+def prueba_autor_publico_es_su_apodo_o_vecino(client):
+    """En público solo sale el apodo que la persona eligió; sin apodo (o si coordinación lo ocultó), «Vecino»."""
+    from reportes.models import Colaborador
+
+    con = Colaborador.objects.create(nombre="Tortuga", huella="h1", puntos=5)
+    sin = Colaborador.objects.create(nombre="", huella="h2", puntos=3)
+    oculto = Colaborador.objects.create(nombre="Nombre impropio", huella="h3", puntos=2, visible=False)
+    assert (con.apodo_publico, sin.apodo_publico, oculto.apodo_publico) == ("Tortuga", "Vecino", "Vecino")
+    html = client.get("/riesgos/puntos/").content.decode()
+    assert "Tortuga" in html and html.count("Vecino") >= 2 and "Nombre impropio" not in html
