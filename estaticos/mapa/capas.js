@@ -31,7 +31,13 @@
   const texto = (v) => ['to-string', ['get', v]];
   // Crédito de la capa en la esquina del mapa (y en las capturas). MapLibre lo pone como HTML:
   // va escapado. Solo se ven los de las capas encendidas.
-  const atribucionMapa = (capa) => SOS.escapar(SOS.atribucionDe(capa));
+  // En la esquina del mapa va solo la autoría principal de cada capa (su primer crédito): con varias capas
+  // encendidas, las líneas completas se repetían y tapaban el mapa. MapLibre junta las iguales.
+  // La lista completa está en la ficha, en el panel y en /riesgos/creditos/.
+  const atribucionMapa = (capa) => {
+    const c = capa && Array.isArray(capa.creditos) && capa.creditos[0];
+    return SOS.escapar(c && c.cita_corta ? c.cita_corta : SOS.atribucionDe(capa));
+  };
   const enlaceCreditos = (capa) => `${SOS.paginaCreditos()}#${encodeURIComponent(capa.id)}`;
 
   // Expresión que elige un valor del estilo según la clase del elemento.

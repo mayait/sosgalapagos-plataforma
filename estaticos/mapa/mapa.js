@@ -24,7 +24,7 @@
     maxZoom: 19,
     maxPitch: 75,
     maxBounds: [[-93.2, -2.4], [-88.0, 1.6]],
-    attributionControl: { compact: true },
+    attributionControl: { compact: true, customAttribution: '<a href="/riesgos/creditos/">Créditos de los datos</a>' },
     fadeDuration: 0,              // menos trabajo en teléfonos lentos
     dragRotate: false,
     pitchWithRotate: false,
