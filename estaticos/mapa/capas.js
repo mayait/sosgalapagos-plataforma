@@ -29,6 +29,10 @@
     try { localStorage.setItem(GUARDADO, JSON.stringify({ encendidas: [...estado.encendidas].filter((id) => !estado.auto3d.has(id)), conocidas: estado.capas.map((c) => c.id) })); } catch (e) { /* sin espacio */ }
   };
   const texto = (v) => ['to-string', ['get', v]];
+  // Crédito de la capa en la esquina del mapa (y en las capturas). MapLibre lo pone como HTML:
+  // va escapado. Solo se ven los de las capas encendidas.
+  const atribucionMapa = (capa) => SOS.escapar(SOS.atribucionDe(capa));
+  const enlaceCreditos = (capa) => `${SOS.paginaCreditos()}#${encodeURIComponent(capa.id)}`;
 
   // Expresión que elige un valor del estilo según la clase del elemento.
   function porClase(capa, clave, defecto) {
@@ -172,7 +176,7 @@
     if (capa.tipo === 'teselas') return construirTeselas(capa);
 
     if (!mapa.getSource(fuente)) {
-      mapa.addSource(fuente, { type: 'geojson', data: conV(datosUrl() + capa.archivo), tolerance: 0.5 });
+      mapa.addSource(fuente, { type: 'geojson', data: conV(datosUrl() + capa.archivo), tolerance: 0.5, attribution: atribucionMapa(capa) || undefined });
     }
     const e = capa.estilo || {};
 
@@ -298,6 +302,10 @@
           type: 'image', url: conV(`${datosUrl()}raster/${clave}_${capa.raster}.png`),
           coordinates: [[o, n], [e, n], [e, s], [o, s]],
         });
+        // Las fuentes de imagen no aceptan «attribution» en su definición, pero el control de
+        // atribución la lee del objeto de la fuente.
+        const atrib = atribucionMapa(capa);
+        if (atrib) estado.mapa.getSource(id).attribution = atrib;
       }
       lista.push({ id, type: 'raster', source: id, paint: { 'raster-opacity': capa.opacidad ?? 0.6, 'raster-fade-duration': 0 } });
     }
@@ -313,7 +321,8 @@
     if (!estado.mapa.getSource(id)) {
       estado.mapa.addSource(id, {
         type: 'raster', tiles: [conV(`${location.origin}${SOS.cfg.capasUrl}teselas/${capa.teselas}/${t.relieve.url}`)], tileSize: 256,
-        minzoom: t.relieve.zoom_min, maxzoom: t.relieve.zoom_max, bounds: [o, s, e, n], attribution: t.atribucion,
+        minzoom: t.relieve.zoom_min, maxzoom: t.relieve.zoom_max, bounds: [o, s, e, n],
+        attribution: capa.atribucion ? atribucionMapa(capa) : t.atribucion || atribucionMapa(capa) || undefined,
       });
     }
     return [{ id, type: 'raster', source: id, paint: { 'raster-opacity': capa.opacidad ?? 0.85, 'raster-fade-duration': 0 } }];
@@ -427,16 +436,16 @@
     pintar();
   }
 
-  // Enlaces de descarga de una capa, tomados del índice que publica /mapas.
+  // Enlaces de descarga de una capa, tomados del índice que publica /mapas, y el de sus créditos.
   function descargasDe(capa) {
     const clave = capa.archivo ?? (capa.teselas ? 'teselas:' + capa.teselas : 'raster:' + capa.raster);
-    const a = estado.descargas[clave];
-    if (!a) return '';
+    const a = estado.descargas[clave] || {};
     const x = SOS.escapar, u = SOS.cfg.capasUrl;
     let h = '<span class="capa-descargas">';
     if (a.shp) h += `<a href="${x(conV(u + a.shp.url))}" download>↓ ${x(a.shp.formato || 'Shapefile')} <i>${x(a.shp.tam)}</i></a>`;
     if (a.geojson) h += `<a href="${x(conV(u + a.geojson.url))}" download="${x(capa.archivo || '')}">↓ GeoJSON <i>${x(a.geojson.tam)}</i></a>`;
     if (a.extra) h += `<a href="${x(a.extra.url)}" target="_blank" rel="noopener">↓ ${x(a.extra.texto)}</a>`;
+    h += `<a class="capa-creditos" href="${x(enlaceCreditos(capa))}">Créditos</a>`;
     return h + '</span>';
   }
   function elementosDe(capa) {
@@ -552,7 +561,7 @@
       for (const c of g.capas) {
         const on = estado.encendidas.has(c.id);
         h += `<div class="capa"><button type="button" class="capa-interruptor" role="switch" aria-checked="${on}" data-capa="${x(c.id)}">
-          <span class="interruptor"></span><span class="capa-nombre">${x(c.titulo)}<span class="capa-fuente">${x(c.fuente || '')}${elementosDe(c)}</span></span></button>${descargasDe(c)}`;
+          <span class="interruptor"></span><span class="capa-nombre">${x(c.titulo)}<span class="capa-fuente">${x(SOS.atribucionDe(c))}${elementosDe(c)}</span></span></button>${descargasDe(c)}`;
         if (on) {
           h += '<div class="capa-detalle">';
           if (c.zoom_min && zoom < c.zoom_min) h += '<span class="capa-lejos">Acércate para verla.</span>';
@@ -570,7 +579,8 @@
       h += `<div class="capas-grupo"><div class="capas-titulo">Descargar todas las capas</div><span class="capa-descargas todo">
         <a href="${x(conV(u + estado.todo.shp.url))}" download>↓ Shapefile <i>${x(estado.todo.shp.tam)}</i></a>
         <a href="${x(conV(u + estado.todo.geojson.url))}" download>↓ GeoJSON <i>${x(estado.todo.geojson.tam)}</i></a></span>
-        <p class="capas-nota">Coordenadas WGS 84 (EPSG:4326). Cada archivo trae su fuente y su licencia. Los modelos son estimaciones propias, no datos oficiales. Visor completo en <a href="${x(u)}">/mapas</a>.</p></div>`;
+        <p class="capas-nota">Coordenadas WGS 84 (EPSG:4326). Cada archivo trae su fuente y su licencia. Los modelos son estimaciones propias, no datos oficiales. Visor completo en <a href="${x(u)}">/mapas</a>.</p>
+        <p class="capas-nota"><a href="${x(SOS.paginaCreditos())}">Quién hizo cada capa: créditos y licencias →</a></p></div>`;
     }
     const cuerpo = document.getElementById('capas-cuerpo'), altura = cuerpo.scrollTop;
     cuerpo.innerHTML = h;
@@ -620,7 +630,9 @@
     if (typeof fotos === 'string') { try { fotos = JSON.parse(fotos); } catch (err) { fotos = null; } }
     // Todo se lee en la hoja (teléfono) o en el panel (escritorio), nunca en un globo:
     // un globo con texto largo se sale de la pantalla del teléfono.
-    SOS.mostrarDetalle(fichaDeCapa(capa, datos, Array.isArray(fotos) ? fotos : []), f.geometry.type === 'Point' ? f.geometry.coordinates : null);
+    const punto = f.geometry.type === 'Point' ? f.geometry.coordinates : null;
+    const lugar = punto || (e.lngLat ? [e.lngLat.lng, e.lngLat.lat] : null);
+    SOS.mostrarDetalle(fichaDeCapa(capa, datos, Array.isArray(fotos) ? fotos : [], lugar), punto);
     return true;
   }
 
@@ -652,8 +664,18 @@
     return { titulo: nombre, detalle: [clase, queEs].filter(Boolean).join(' · ') };
   }
 
+  // La fuente de un elemento repite la de la capa si dice lo mismo (sin contar mayúsculas,
+  // espacios ni el punto final) o si es su comienzo («… sin verificar» frente a
+  // «… sin verificar. No es información oficial.»).
+  const mismoTexto = (elemento, capa) => {
+    const n = (v) => String(v ?? '').trim().replace(/\s+/g, ' ').replace(/\.$/, '').toLowerCase();
+    const a = n(elemento), b = n(capa);
+    return a !== '' && (a === b || b.startsWith(a));
+  };
+
   // Ficha de un elemento de una capa, con sus fotos (rutas relativas a capa.fotos_base).
-  function fichaDeCapa(capa, datos, fotos) {
+  // «lugar» ([lon, lat]) es dónde se tocó: con él se arma el enlace para compartir.
+  function fichaDeCapa(capa, datos, fotos, lugar) {
     const p = capa.popup, x = SOS.escapar, base = datosUrl() + (capa.fotos_base || '');
     const titulo = (datos[p.titulo] ?? p.titulo_defecto ?? capa.titulo) + (datos[p.titulo] != null ? p.sufijo_titulo || '' : '');
     let h = `<article class="ficha"><button class="ficha-volver" type="button" data-cerrar-ficha>← Volver a la lista</button>`;
@@ -670,12 +692,22 @@
       if (fotos.length > 1) h += `<p class="fotos-cuenta">${fotos.length} fotos. Toca una para verla en grande.</p>`;
     }
     h += `<p class="ficha-capa">${x(capa.titulo)}</p><h2 class="ficha-titulo">${x(titulo)}</h2><ul class="ficha-datos">`;
+    const atribucion = SOS.atribucionDe(capa);
     for (const [campo, etiqueta] of Object.entries(p.campos || {})) {
-      if (datos[campo] != null && datos[campo] !== '') h += `<li><span>${x(etiqueta)}</span> ${x(datos[campo])}</li>`;
+      if (datos[campo] == null || datos[campo] === '') continue;
+      // La fuente de la capa ya va al pie: no se repite si el elemento dice lo mismo.
+      if (campo === 'fuente' && (mismoTexto(datos[campo], atribucion) || mismoTexto(datos[campo], capa.fuente))) continue;
+      h += `<li><span>${x(etiqueta)}</span> ${x(datos[campo])}</li>`;
     }
     h += '</ul>';
     if (p.texto && datos[p.texto]) h += `<p class="ficha-texto">${x(datos[p.texto])}</p>`;
-    return h + `<p class="ficha-pie">${x(capa.fuente || '')}</p></article>`;
+    // Compartir: el enlace abre el mapa en ese lugar y con la capa encendida (?capa=…). El texto
+    // lo completa comun.js con la fuente y, si es un modelo, con el aviso de que no es oficial.
+    const destino = `${SOS.cfg.mapa || '/riesgos/'}?capa=${encodeURIComponent(capa.id)}` + (lugar ? `#${lugar[1].toFixed(5)},${lugar[0].toFixed(5)},17` : '');
+    const nombre = String(titulo) === String(capa.titulo) ? capa.titulo : `${titulo} · ${capa.corto || capa.titulo}`;
+    h += `<div class="ficha-compartir"><button type="button" class="boton" data-compartir data-capa="${x(capa.id)}" data-url="${x(destino)}" data-titulo="${x(titulo)}" data-texto="${x(nombre)}">Compartir</button>
+      <span class="ficha-compartido" role="status" hidden>Enlace copiado. <a href="#" target="_blank" rel="noopener" data-whatsapp>Enviar por WhatsApp</a></span></div>`;
+    return h + `<p class="ficha-pie">${x(atribucion)}${atribucion ? ' · ' : ''}<a href="${x(enlaceCreditos(capa))}">Créditos</a></p></article>`;
   }
 
   // ── Versión de lo publicado en /mapas y actualización en vivo ─────────────
@@ -806,6 +838,7 @@
   SOS.capas = {
     globo, revisar, conV, pista, vista3d,
     manifiesto: () => estado.manifiesto,
+    capa: (id) => estado.capas.find((c) => c.id === id) || null,
     datos: datosUrl,
     async iniciar(mapa) {
       estado.mapa = mapa;
@@ -827,7 +860,10 @@
       // Si la persona ya eligió capas en una visita anterior, se respeta su elección.
       let elegidas = null;
       try { elegidas = JSON.parse(localStorage.getItem(GUARDADO)); } catch (e) { /* nada guardado */ }
-      const arranque = arranqueCon(elegidas);
+      const arranque = arranqueCon(elegidas).slice();
+      // Un enlace compartido desde la ficha de una capa (/riesgos/?capa=<id>#lat,lon,z) la enciende.
+      const pedida = new URLSearchParams(location.search).get('capa');
+      if (pedida && estado.capas.some((c) => c.id === pedida) && !arranque.includes(pedida)) arranque.push(pedida);
       for (const capa of estado.orden) {
         if (arranque.includes(capa.id)) { estado.encendidas.add(capa.id); await encender(capa); }
       }

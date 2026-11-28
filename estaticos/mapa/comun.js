@@ -31,6 +31,41 @@
     return { v: '', fecha: '' };
   };
 
+  // ── Créditos de las capas (contrato de créditos v1, sosgalapagos-datos) ───
+  // /mapas/capas.json trae por capa «creditos» (resueltos), «atribucion» (una línea corta) y
+  // «licencia». Mientras no los traiga, se usa «fuente», que siempre ha estado.
+  SOS.paginaCreditos = () => SOS.cfg.creditos || '/riesgos/creditos/';
+  SOS.atribucionDe = (capa) => String((capa && (capa.atribucion || capa.fuente)) || '').trim();
+  // La capa es un modelo de SOS si su autoría principal (el primer crédito) es SOS Galápagos o
+  // tiene el rol «modelo». Sin créditos, se reconoce por cómo se describe su fuente.
+  SOS.esModeloSOS = (capa) => {
+    if (!capa) return false;
+    const primero = Array.isArray(capa.creditos) ? capa.creditos[0] : null;
+    if (primero) return primero.id === 'sos_usfq' || primero.rol === 'modelo';
+    return /\bmodelo\b|estudios? SOS|estimaci[oó]n de SOS|elaboraci[oó]n propia/i.test(capa.fuente || '');
+  };
+  // Lo que acompaña a una capa cuando sale de la página (WhatsApp, menú de compartir). Las
+  // reglas del proyecto piden que ahí sí se diga que un modelo de SOS no es un dato oficial.
+  SOS.pieCompartido = (capa) => {
+    const a = SOS.atribucionDe(capa);
+    const lineas = [a ? `Fuente: ${a} · sosgalapagos.org` : 'Fuente: sosgalapagos.org'];
+    // Si la «fuente» vieja ya lo dice («… no es una delimitación oficial»), no se repite.
+    if (SOS.esModeloSOS(capa) && !/\bno es\b[^.]*\boficial|\bno oficial/i.test(a)) lineas.push('Modelo de SOS Galápagos, no es un dato oficial.');
+    return lineas.join('\n');
+  };
+  // Nombre legible y enlace de una licencia («CC-BY-4.0» → «CC BY 4.0»). Devuelve HTML.
+  const LICENCIAS = {
+    'CC-BY-4.0': ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/deed.es'],
+    'CC0-1.0': ['CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/deed.es'],
+    'ODbL-1.0': ['ODbL 1.0', 'https://opendatacommons.org/licenses/odbl/1-0/'],
+  };
+  SOS.licenciaHtml = (id, url) => {
+    if (!id) return '';
+    const [nombre, enlace] = LICENCIAS[id] || [id, ''];
+    const destino = url || enlace;
+    return destino ? `<a href="${SOS.escapar(destino)}" target="_blank" rel="noopener license">${SOS.escapar(nombre)}</a>` : SOS.escapar(nombre);
+  };
+
   // ── Cola de reportes sin señal (IndexedDB) ────────────────────────────────
   const BD = 'sos-cola';
   function abrir() {
@@ -99,12 +134,19 @@
   }
 })();
 
-/* Compartir un reporte: el menú del teléfono si existe; si no, copia el enlace y ofrece WhatsApp. */
+/* Compartir un reporte o un elemento de una capa: el menú del teléfono si existe; si no, copia
+   el enlace y ofrece WhatsApp. Lo de una capa («data-capa») sale con su fuente y, si es un
+   modelo de SOS, con el aviso de que no es un dato oficial. */
 document.addEventListener('click', async (e) => {
   const boton = e.target.closest('[data-compartir]');
   if (!boton) return;
   const url = new URL(boton.dataset.url || '/riesgos/?r=' + encodeURIComponent(boton.dataset.compartir), location.origin).href;
-  const texto = boton.dataset.texto || boton.dataset.titulo || '';
+  let texto = boton.dataset.texto || boton.dataset.titulo || '';
+  const SOS = window.SOS;
+  if (boton.dataset.capa && SOS.capas && SOS.capas.capa) {
+    const capa = SOS.capas.capa(boton.dataset.capa);
+    if (capa) texto = [texto, SOS.pieCompartido(capa)].filter(Boolean).join('\n');
+  }
   if (navigator.share) {
     try { await navigator.share({ title: boton.dataset.titulo, text: texto, url }); } catch (err) { /* la persona cerró el menú */ }
     return;

@@ -60,6 +60,7 @@ def _configuracion():
         "ficha": "/riesgos/r/",
         "reportar": reverse("reportes:reportar"),
         "mapa": reverse("reportes:mapa"),
+        "creditos": reverse("reportes:creditos"),
         "pushPublica": settings.PUSH_PUBLICA if avisos.activos() else "",
         "pushSuscribir": reverse("reportes:push_suscribir"),
         "todos": "/riesgos/api/reportes/vivos.geojson?periodo=evento",
@@ -388,6 +389,16 @@ def informe(request):
 def descargas(request):
     """Todas las capas del mapa para descargar, en Shapefile y GeoJSON."""
     return render(request, "reportes/descargas.html", {"configuracion": _configuracion()})
+
+
+def creditos(request):
+    """Quién hizo cada capa del mapa y con qué licencia se usa.
+
+    La lista la publica sosgalapagos-datos en /mapas/creditos.json (ya filtrada por el
+    consentimiento de cada persona) y la pinta mapa/creditos.js. Aquí no entra nada de los
+    reportes ciudadanos: ni sus autores ni sus apodos.
+    """
+    return render(request, "reportes/creditos.html", {"configuracion": _configuracion()})
 
 
 @cache_control(max_age=3600)

@@ -12,6 +12,7 @@ urlpatterns = [
     path("lluvia/", vistas.lluvia, name="lluvia"),
     path("informe/", vistas.informe, name="informe"),
     path("descargas/", vistas.descargas, name="descargas"),
+    path("creditos/", vistas.creditos, name="creditos"),
     path("puntos/", vistas.puntos, name="puntos"),
     path("mapa-del-tiempo/", vistas.tiempo, name="tiempo"),
     path("avisos/suscribir/", vistas.push_suscribir, name="push_suscribir"),
