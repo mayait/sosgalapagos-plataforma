@@ -32,7 +32,12 @@
         const a = variante.archivos[clave];
         if (!a || vistos.has(clave)) continue;
         vistos.add(clave);
-        filas += `<li><span class="descarga-nombre">${x(a.titulo || c.titulo)}<small>${x(c.fuente || '')}${a.elementos ? ' · ' + a.elementos.toLocaleString('es') + ' elementos' : ''}</small></span>
+        // Quién la hizo y con qué licencia se puede usar (contrato de créditos v1). Sin
+        // «atribucion» se muestra la «fuente» de siempre; sin «licencia», nada.
+        const atribucion = SOS.atribucionDe(c), licencia = SOS.licenciaHtml(c.licencia);
+        const creditos = `<a href="${x(SOS.paginaCreditos() + '#' + encodeURIComponent(c.id))}">Créditos</a>`;
+        filas += `<li><span class="descarga-nombre">${x(a.titulo || c.titulo)}<small>${x(atribucion)}${a.elementos ? ' · ' + a.elementos.toLocaleString('es') + ' elementos' : ''}</small>
+          <small class="descarga-licencia">${licencia ? 'Licencia: ' + licencia + ' · ' : ''}${creditos}</small></span>
           <span class="capa-descargas todo">${a.shp ? enlace(a.shp, a.shp.formato || 'Shapefile') : ''}${a.geojson ? enlace(a.geojson, 'GeoJSON') : ''}${a.extra ? `<a href="${x(a.extra.url)}" target="_blank" rel="noopener">↓ ${x(a.extra.texto)}</a>` : ''}</span></li>`;
       }
       if (filas) h += `<h2 class="seccion-titulo descarga-grupo">${x(g.titulo)}</h2><ul class="lista descargas">${filas}</ul>`;

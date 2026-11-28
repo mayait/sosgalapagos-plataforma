@@ -171,6 +171,38 @@ def prueba_las_paginas_de_informe_y_descargas_abren(client):
     assert "/riesgos/informe/" in mapa and "/riesgos/descargas/" in mapa
 
 
+# ── Créditos de los datos ───────────────────────────────────────────────────
+def prueba_la_pagina_de_creditos_abre_y_se_enlaza_desde_la_firma(client):
+    respuesta = client.get("/riesgos/creditos/")
+    assert respuesta.status_code == 200
+    html = respuesta.content.decode()
+    assert "<title>Créditos de los datos · SOS Galápagos</title>" in html
+    assert 'id="creditos"' in html and "mapa/creditos.js" in html
+    # Lee lo que publica /mapas, como el panel de capas.
+    assert json.loads(html.split('id="configuracion" type="application/json">', 1)[1].split("</script>", 1)[0])["capasUrl"] == "/mapas/"
+    for pagina in ("/riesgos/", "/riesgos/descargas/", "/riesgos/puntos/"):
+        assert 'href="/riesgos/creditos/"' in client.get(pagina).content.decode()
+
+
+def prueba_la_pagina_de_creditos_no_muestra_a_quien_reporta(client):
+    # Los apodos de los reportes ciudadanos no son créditos de datos: no salen aquí.
+    client.post("/riesgos/reportar/", {**DATOS, "nombre": "Fulanita Reportera"})
+    assert "Fulanita" not in client.get("/riesgos/creditos/").content.decode()
+
+
+def prueba_el_mapa_lleva_la_atribucion_de_cada_capa():
+    from pathlib import Path
+
+    mapa = Path(__file__).resolve().parents[2] / "estaticos" / "mapa"
+    capas = (mapa / "capas.js").read_text(encoding="utf-8")
+    comun = (mapa / "comun.js").read_text(encoding="utf-8")
+    # Cada fuente de MapLibre lleva su crédito: sale en la esquina del mapa con las capas encendidas.
+    assert "attribution: atribucionMapa(capa)" in capas and "SOS.atribucionDe(c)" in capas
+    # Si falta «atribucion», se usa «fuente»; lo compartido dice que un modelo de SOS no es oficial.
+    assert "capa.atribucion || capa.fuente" in comun
+    assert "Modelo de SOS Galápagos, no es un dato oficial." in comun and "· sosgalapagos.org" in comun
+
+
 def prueba_la_lluvia_por_hora_se_recorta_al_periodo(client, monkeypatch):
     from reportes import clima
 

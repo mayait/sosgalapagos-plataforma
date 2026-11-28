@@ -1,0 +1,24 @@
+{# SOS Galápagos · © 2026 Universidad San Francisco de Quito (USFQ) · Autor: Julián Maya <jamaya@usfq.edu.ec> · Licencia Apache 2.0 (ver LICENSE y NOTICE): puede reutilizarse dando crédito. #}
+{% extends "base.html" %}
+{% load static reportes_extras %}
+{% block titulo %}Créditos de los datos{% endblock %}
+{% block descripcion %}Quién hizo cada capa del mapa de riesgos de SOS Galápagos y con qué licencia se puede usar.{% endblock %}
+{% block contenido %}
+<main class="pagina ancha">
+  <h1 class="form-titulo">Créditos de los datos</h1>
+  <p class="form-ayuda">Las capas del mapa las hacen instituciones, investigadores y la comunidad. Aquí está quién hizo cada una y con qué licencia se puede usar. Si usas una capa, cita a quienes la hicieron.</p>
+  {# La lista la pinta mapa/creditos.js con lo que publica /mapas (creditos.json y capas.json). #}
+  <div id="creditos" aria-busy="true"><p class="vacio">Cargando los créditos…</p></div>
+  <section class="creditos-citar" aria-labelledby="citar-titulo">
+    <h2 id="citar-titulo">Cómo citar lo propio de SOS Galápagos</h2>
+    <p>«SOS Galápagos · Universidad San Francisco de Quito (USFQ) · Julián Maya». Los datos y modelos propios van bajo <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener license">CC BY 4.0</a>; los de cada fuente conservan su licencia, que prevalece. Los reportes ciudadanos se citan como «la comunidad de Galápagos», sin nombres.</p>
+    <p>Las capas también se pueden <a href="{% url 'reportes:descargas' %}">descargar</a>: cada archivo trae sus créditos y su licencia.</p>
+  </section>
+  {% include "parciales/firma.html" %}
+</main>
+{% endblock %}
+{% block guiones %}
+{{ configuracion|json_script:"configuracion" }}
+<script src="{% propio 'mapa/comun.js' %}"></script>
+<script src="{% propio 'mapa/creditos.js' %}"></script>
+{% endblock %}
