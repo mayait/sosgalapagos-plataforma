@@ -870,8 +870,30 @@
       // Un enlace compartido desde la ficha de una capa (/riesgos/?capa=<id>#lat,lon,z) la enciende.
       const pedida = new URLSearchParams(location.search).get('capa');
       if (pedida && estado.capas.some((c) => c.id === pedida) && !arranque.includes(pedida)) arranque.push(pedida);
+      // En el teléfono, las capas que /mapas marca pesadas para el móvil (visible_movil: false) y que
+      // aquí salen igual (CAPAS_SIEMPRE_GRUPOS, p. ej. la susceptibilidad, ~2 MB) se bajan después de
+      // que el mapa base termine de dibujarse: así no le quitan señal a las calles ni a los pines.
+      // Quedan marcadas como encendidas desde el principio, para que el panel y lo guardado no cambien.
+      const despues = [];
       for (const capa of estado.orden) {
-        if (arranque.includes(capa.id)) { estado.encendidas.add(capa.id); await encender(capa); }
+        if (!arranque.includes(capa.id)) continue;
+        estado.encendidas.add(capa.id);
+        if (SOS.esMovil() && capa.visible_movil === false && capa.id !== pedida) despues.push(capa);
+        else await encender(capa);
+      }
+      if (despues.length) {
+        let hecho = false;
+        const ponerPesadas = async () => {
+          if (hecho) return;
+          hecho = true;
+          for (const capa of despues) {
+            // Si la persona la apagó entretanto, o una actualización ya la volvió a dibujar, no se repite.
+            if (estado.encendidas.has(capa.id) && !(estado.puestas[capa.id] || []).length) await encender(capa);
+          }
+          pintarLeyenda();
+        };
+        mapa.once('idle', ponerPesadas);
+        setTimeout(ponerPesadas, 4000); // por si el mapa ya estaba quieto y no vuelve a avisar
       }
       pintarLeyenda();
       // Si la persona entró en 3D antes de que llegara el manifiesto, los volúmenes se ponen ahora.
