@@ -113,7 +113,8 @@ def ocultar_numeros(texto):
 
 
 @transaction.atomic
-def crear_reporte(*, tipo, punto, huella, fuente=Fuente.VECINO, visto_en=None, ahora=None, vence_en=None, nombre_autor="", **campos):
+def crear_reporte(*, tipo, punto, huella, fuente=Fuente.VECINO, visto_en=None, ahora=None, vence_en=None, nombre_autor="",
+                  reenvio_posible=False, **campos):
     """Crea un reporte o, si ya hay uno igual muy cerca, lo confirma.
 
     Los reportes de vecinos y de WhatsApp entran «por verificar», con la foto y la nota
@@ -126,7 +127,9 @@ def crear_reporte(*, tipo, punto, huella, fuente=Fuente.VECINO, visto_en=None, a
     # vez desde su cola, pero el servidor ya lo había recibido. Se reconoce por el tipo, el lugar y la
     # hora exacta en que se vio (la pone el teléfono, al milisegundo), no por la huella: la primera vez
     # la galleta llega en la respuesta que se perdió. No suma puntos ni cuenta como «sigue ahí».
-    if fuente == Fuente.VECINO:
+    # Solo para el formulario (reenvio_posible): WhatsApp y «Ayúdanos a ubicar» pueden traer varias
+    # fotos de un mismo mensaje, con la misma hora, y cada una es un reporte.
+    if reenvio_posible and fuente == Fuente.VECINO:
         mismo = (
             Reporte.objects.filter(tipo=tipo, fuente=fuente, visto_en=visto_en,
                                    punto__distance_lte=(punto, D(m=settings.DUPLICADO_METROS)))

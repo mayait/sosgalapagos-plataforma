@@ -201,6 +201,7 @@ def reportar(request):
         nombre_autor=request.POST.get("nombre") or "",
         precision_m=round(precision) if precision and precision < 100000 else None,
         zona=zona_de(punto),
+        reenvio_posible=True,  # el teléfono pudo cortar la espera y reenviarlo desde su cola
     )
     r = resultado.reporte
     return _con_galleta(

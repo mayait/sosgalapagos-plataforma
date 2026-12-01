@@ -214,8 +214,8 @@
         this.textoFinal = datos.duplicado
           ? 'Alguien ya había avisado de esto aquí mismo. Tu aviso confirma que sigue ahí y le da más tiempo en el mapa.'
           : 'Tu aviso ya está en el mapa y lo ven tus vecinos. Se retira solo con el tiempo si nadie lo confirma.';
-        if (this.clase !== 'riesgo' && !datos.duplicado) this.textoFinal = 'Gracias. Ya aparece en el mapa.';
-        if (this.clase === 'observa' && !datos.duplicado) this.textoFinal = 'Gracias. Con lo que viste se corrige el mapa de riesgo. Ya aparece en el mapa.';
+        if (this.clase !== 'riesgo' && !datos.duplicado) this.textoFinal = 'Ya aparece en el mapa.';
+        if (this.clase === 'observa' && !datos.duplicado) this.textoFinal = 'Con lo que viste se corrige el mapa de riesgo. Ya aparece en el mapa.';
         this.enlaceFinal = '/riesgos/?r=' + datos.id;
         this.puntos = datos.puntos || 0;
         this.textoPuntos = `Ganaste ${this.puntos} puntos${datos.nombre ? ', ' + datos.nombre : ''}. Llevas ${datos.total || this.puntos}.`
@@ -230,8 +230,9 @@
         }
         this.tituloFinal = 'Lo guardamos en tu teléfono';
         this.textoFinal = 'Hay poca señal. Se enviará solo cuando vuelva, con la hora en que lo viste. Puedes cerrar esta página.';
-        // Se vuelve a intentar ya, sin límite de tiempo, por si la señal es lenta pero sigue ahí.
-        SOS.cola.enviarPendientes().catch(() => {});
+        // Se vuelve a intentar en un minuto, sin límite de tiempo, por si la señal es lenta pero sigue
+        // ahí. No antes: si el primer envío sigue en curso, los dos llegarían a la vez y se duplicaría.
+        setTimeout(() => SOS.cola.enviarPendientes().catch(() => {}), 60000);
         this.paso = 5;
       } finally { this.enviando = false; }
     },
