@@ -145,6 +145,10 @@ LLUVIA = re.compile(r"llov|llue|lluvi|garua|aguacero|chubasco|cayendo|viento|nub
 # tiene contactos», «se perdió este tanque») no muestra un riesgo en un lugar: se guarda sin pedirla.
 PEDIDO = re.compile(r"regal|(?<![a-z])don(o|amos|ar|acion)|vend|arriend|alquil|contacto|dirigente|alguien (tiene|sabe|conoce|que)|"
                     r"se perdio|extraviad|perdid[oa]|simulad|busco|buscamos|necesit|informacion|numero")
+# Quejas por el servicio de agua o pedidos de ayuda personal: importan, pero no son un punto de riesgo
+# que el público tenga que ubicar. Pesan más que las palabras de riesgo («desde la inundación no dan agua»).
+SERVICIO = re.compile(r"no (dan|hay|tenemos|llega el) agua|corte(n)? (el|de) agua|sin agua|gota de agua|tanquero|"
+                      r"les pido|pido (su|de) ayuda|nos ayuden|ayudenos|ayudame|votar|bono")
 MUESTRA_MINIMA = 0.5   # la foto muestra la emergencia (pregunta «muestra» de la ingesta), PRELIMINAR
 RIESGO_MINIMO = 0.6    # el texto sin foto es muy relevante (pregunta «riesgo» de la ingesta), PRELIMINAR
 
@@ -177,11 +181,13 @@ def vale_ubicar(*, texto, tiene_foto, clasificacion=None, pista=None):
         t = _sin_tildes(texto)
         if LLUVIA.search(t) and not RIESGO.search(t):
             return False, "la foto es de la lluvia en general"
+        if SERVICIO.search(t):
+            return False, "la foto acompaña una queja o un pedido de ayuda, no un riesgo"
         if PEDIDO.search(t) and not RIESGO.search(t):
             return False, "la foto acompaña un pedido o una oferta, no un riesgo"
         return True, ""
     t = _sin_tildes(texto)
-    if len(t) < 15 or not revela_riesgo(t):
+    if len(t) < 15 or not revela_riesgo(t) or SERVICIO.search(t) or PEDIDO.search(t):
         return False, "solo texto, sin un riesgo concreto"
     if not (pista or LUGAR.search(t)):
         return False, "solo texto, sin un lugar que se pueda ubicar"

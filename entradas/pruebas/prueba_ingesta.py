@@ -227,3 +227,12 @@ def prueba_el_mismo_texto_con_otra_foto_se_guarda_al_llegar(client):
 def prueba_foto_de_un_pedido_o_una_oferta_se_guarda(client, texto):
     r = subir(client, foto=foto(), texto=texto, clasificacion='{"muestra": 0.9}')
     assert r.json()["destino"] == "guardada"
+
+
+@pytest.mark.parametrize("texto", [
+    "Buenas tardes desde el sábado k fue la 2 inundación no dan agua en calle E entre Duncan y Pinzón",
+    "Vecinos queridos, les pido su ayuda con el corazón. En la inundación, la corriente arrastró todo",
+])
+def prueba_quejas_y_pedidos_de_ayuda_no_se_piden_ubicar(client, texto):
+    assert subir(client, texto=texto).json()["destino"] == "guardada"
+    assert subir(client, id_origen="wa:conFoto0123456789", foto=foto(), texto=texto, clasificacion='{"muestra": 0.9}').json()["destino"] == "guardada"
