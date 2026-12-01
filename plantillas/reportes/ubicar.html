@@ -32,7 +32,7 @@
 
     <div class="campo-titulo">Tu nombre o apodo <small>(opcional)</small></div>
     <input class="campo-texto" type="text" maxlength="40" x-model="nombre" placeholder="Para aparecer en la tabla" autocomplete="nickname">
-    <p class="nota-ayuda">Solo se muestra este nombre; nada más de ti.</p>
+    <p class="nota-ayuda">En la tabla solo se ve este nombre o apodo.</p>
 
     <p class="form-error" x-show="error" x-text="error" role="alert"></p>
     <div class="form-pie">
@@ -43,7 +43,7 @@
   <section x-show="listo" class="listo">
     <svg style="color:#e11b22"><use href="#i-listo"/></svg>
     <h1 class="form-titulo" x-text="aceptada ? 'Ya está en el mapa' : 'Gracias'"></h1>
-    <p class="form-ayuda" x-text="aceptada ? 'Coincidiste con otra persona: la foto ya es un punto del mapa.' : 'Guardamos tu ubicación. Cuando otra persona la ponga en el mismo lugar, pasa al mapa.'"></p>
+    <p class="form-ayuda" x-text="aceptada ? 'Coincidiste con otra persona: la foto ya es un punto del mapa.' : 'Guardamos el lugar que marcaste. Cuando otra persona marque el mismo sitio, la foto pasa al mapa.'"></p>
     <p class="puntos-ganados" x-show="puntos"><svg><use href="#i-estrella"/></svg><span x-text="textoPuntos"></span></p>
     <a class="reportar" href="{% url 'reportes:ubicar_lista' %}">Ubicar otra foto</a>
     <p class="form-ayuda" style="margin-top:14px" x-show="enlace"><a :href="enlace">Ver el punto en el mapa</a></p>

@@ -332,7 +332,10 @@ def prueba_el_dano_en_infraestructura_dura_dias(client):
 def prueba_el_formulario_explica_la_ubicacion(client):
     pagina = client.get("/riesgos/reportar/").content.decode()
     assert "pedirGps(true)" in pagina and "gps-aviso" in pagina
-    assert "Tu nombre o apodo" in pagina and "Teléfono de contacto del lugar" in pagina
+    assert "¿Cómo quieres aparecer en la tabla de vecinos?" in pagina and "Teléfono de contacto del lugar" in pagina
+    # Cada campo con su etiqueta, y el apodo avisa de que es público.
+    assert '<label class="campo-titulo" for="campo-apodo">' in pagina and 'id="campo-apodo"' in pagina
+    assert "no pongas tu nombre completo ni una dirección" in pagina and 'for="campo-nota"' in pagina
 
 
 def prueba_suscribirse_y_darse_de_baja_de_los_avisos(client, monkeypatch):
@@ -362,7 +365,7 @@ def prueba_sin_llaves_no_se_ofrecen_avisos_y_no_se_envia_nada(client, settings):
 
 def prueba_el_mapa_ofrece_la_app_y_los_puntos(client):
     html = client.get("/riesgos/").content.decode()
-    assert "data-sos-app" in html and 'src="/riesgos/app/"' in html and ">Top contributors</a>" in html and 'href="/clima/"' in html
+    assert "data-sos-app" in html and 'src="/riesgos/app/"' in html and ">Vecinos que más avisan</a>" in html and 'href="/clima/"' in html
     sw = client.get("/riesgos/sw.js").content.decode()
     assert "addEventListener('push'" in sw and "notificationclick" in sw
 
@@ -401,11 +404,19 @@ def prueba_suscribirse_desde_la_portada_manda_un_aviso_de_prueba(client, monkeyp
     assert enviados == [SuscripcionPush.objects.get().pk]
 
 
-def prueba_el_mapa_del_tiempo_es_propio_y_dice_que_es_modelo(client):
-    pagina = client.get("/riesgos/mapa-del-tiempo/").content.decode()
+def prueba_el_mapa_del_tiempo_ahora_vive_en_clima(client):
+    # «Lluvia y viento» pasó a /clima/ (1-dic-2026): la ruta vieja redirige, sin romper enlaces guardados.
+    r = client.get("/riesgos/mapa-del-tiempo/")
+    assert r.status_code == 302 and r["Location"] == "/clima/#cLluviaMapa"
+
+
+def prueba_la_vista_vieja_del_mapa_del_tiempo_se_conserva(rf):
+    # La vista y su plantilla se quedan en el repo por si hay que volver atrás.
+    from reportes import vistas
+
+    pagina = vistas.tiempo(rf.get("/x/")).content.decode()
     assert "lluvia-mapa.js" in pagina and "/riesgos/api/clima/lluvia-mapa.json" in pagina
     assert "windy" not in pagina.lower()
-    assert "no una medición ni un pronóstico oficial" in pagina
 
 
 def prueba_los_datos_del_mapa_de_lluvia_los_sirve_la_plataforma(client, settings, tmp_path):
@@ -503,10 +514,29 @@ def prueba_un_enlace_compartido_trae_titulo_y_boton(client):
 
 # ── Menú del sitio ───────────────────────────────────────────────────────────
 DESTINOS_MENU = [
-    ("Inicio", "/"), ("Mapa de riesgos", "/riesgos/"), ("Línea del tiempo", "/riesgos/informe/"), ("Clima", "/clima/"),
-    ("Lluvia y viento", "/riesgos/mapa-del-tiempo/"), ("Descargar capas", "/riesgos/descargas/"), ("Top contributors", "/riesgos/puntos/"),
-    ("Privacidad", "/privacidad"), ("Admin", "/riesgos/admin/"),
+    ("Inicio", "/"), ("Mapa de riesgos", "/riesgos/"), ("Clima", "/clima/"), ("Línea del tiempo", "/riesgos/informe/"),
+    ("Reportar", "/riesgos/reportar/"), ("Necesito ayuda", "/#ayuda"), ("Quiero ayudar", "/#quieres-ayudar"),
+    ("Ayúdanos a ubicar", "/riesgos/ubicar/"), ("Vecinos que más avisan", "/riesgos/puntos/"), ("Descargar capas", "/riesgos/descargas/"),
+    ("Privacidad", "/privacidad"),
 ]
+
+
+def prueba_descargas_enlaza_informes_clima_y_creditos(client):
+    html = client.get("/riesgos/descargas/").content.decode()
+    for enlace in ('href="/#informes"', 'href="/clima/?vista=ciencia"', 'href="/riesgos/creditos/"'):
+        assert enlace in html, enlace
+
+
+def prueba_la_tabla_de_puntos_se_llama_vecinos_que_mas_avisan(client):
+    html = client.get("/riesgos/puntos/").content.decode()
+    assert '<h1 class="form-titulo">Vecinos que más avisan</h1>' in html and "Top contributors" not in html
+
+
+def prueba_el_menu_no_lleva_admin_ni_lluvia_y_viento(client):
+    menu = _menu(client.get("/riesgos/informe/").content.decode())
+    assert "/riesgos/admin/" not in menu and "/riesgos/mapa-del-tiempo/" not in menu and "Top contributors" not in menu
+    manifiesto = client.get("/riesgos/app.webmanifest").json()
+    assert "/riesgos/mapa-del-tiempo/" not in {a["url"] for a in manifiesto["shortcuts"]}
 
 
 def _menu(html):
@@ -514,8 +544,8 @@ def _menu(html):
     return html[inicio:html.index("</nav>", inicio)]
 
 
-@pytest.mark.parametrize("ruta", ["/riesgos/", "/riesgos/informe/", "/riesgos/mapa-del-tiempo/", "/riesgos/descargas/", "/riesgos/puntos/"])
-def prueba_el_menu_esta_en_cada_pagina_con_sus_siete_destinos_en_orden(client, ruta):
+@pytest.mark.parametrize("ruta", ["/riesgos/", "/riesgos/informe/", "/riesgos/descargas/", "/riesgos/puntos/"])
+def prueba_el_menu_esta_en_cada_pagina_con_sus_destinos_en_orden(client, ruta):
     menu = _menu(client.get(ruta).content.decode())
     posiciones = [menu.index(f'<a href="{r}"') for _, r in DESTINOS_MENU]
     assert posiciones == sorted(posiciones)
@@ -533,7 +563,7 @@ def prueba_el_mapa_lleva_el_menu_flotante_sin_las_pildoras_viejas(client):
 
 
 def prueba_las_paginas_ya_no_llevan_migas_ni_mira_tambien(client):
-    for ruta in ["/riesgos/informe/", "/riesgos/mapa-del-tiempo/", "/riesgos/descargas/", "/riesgos/puntos/"]:
+    for ruta in ["/riesgos/informe/", "/riesgos/descargas/", "/riesgos/puntos/"]:
         html = client.get(ruta).content.decode()
         assert 'class="migas"' not in html and "Mira también" not in html
         assert "Código abierto (Apache 2.0)" in html  # la firma conserva el aviso del código
@@ -558,7 +588,7 @@ def prueba_la_ficha_dice_cuando_caduca_y_no_por_verificar(client):
 
     r = _reporte_simple()
     ficha = client.get(f"/riesgos/r/{r.id_publico}/", headers={"HX-Request": "true"}).content.decode()
-    assert "Caduca" in ficha and "hora de Galápagos" in ficha
+    assert "Se retira" in ficha and "hora de Galápagos" in ficha
     assert "Por verificar" not in ficha
     assert _duracion(5 * 60) == "5 minutos" and _duracion(3600) == "1 hora" and _duracion(12 * 86400) == "12 días"
     assert _duracion(2 * 3600 + 15 * 60) == "2 horas y 15 minutos" and _duracion(86400) == "1 día"

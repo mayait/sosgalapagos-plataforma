@@ -1,11 +1,12 @@
 {# SOS Galápagos · © 2026 Universidad San Francisco de Quito (USFQ) · Autor: Julián Maya <jamaya@usfq.edu.ec> · Licencia Apache 2.0 (ver LICENSE y NOTICE): puede reutilizarse dando crédito. #}
 {% extends "base.html" %}
 {% load static reportes_extras %}
-{% block titulo %}Top contributors{% endblock %}
+{% block titulo %}Vecinos que más avisan{% endblock %}
 {% block contenido %}
 <main class="pagina">
-  <h1 class="form-titulo">Top contributors</h1>
-  <p class="form-ayuda">Cada aviso que publicas ayuda a tus vecinos, y suma. Aquí solo aparece el nombre o apodo que cada persona eligió.</p>
+  <h1 class="form-titulo">Vecinos que más avisan</h1>
+  <p class="form-ayuda">Gracias. Cada aviso ayuda a que todos sepamos qué pasa.</p>
+  <p class="form-ayuda">En esta tabla solo sale el apodo que cada persona eligió. Los «puntos» son lo que suma cada aviso, no lugares del mapa.</p>
 
   {% if yo %}<div class="cifra mis-puntos"><span>Tus puntos en este teléfono</span><b>{{ yo.puntos }}</b><small>{{ yo.avisos }} aviso{{ yo.avisos|pluralize }} publicado{{ yo.avisos|pluralize }}{% if yo.nombre %} · {{ yo.nombre }}{% else %} · en la tabla sales como «Vecino»; pon un apodo al reportar si quieres salir con él{% endif %}</small></div>{% endif %}
 

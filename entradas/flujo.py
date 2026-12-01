@@ -141,10 +141,10 @@ def _tomar_nombre(conversacion, mensaje):
     conversacion.espera, conversacion.intentos = "", 0
     conversacion.save()
     if not texto or NEGATIVAS.match(filtro.sin_tildes(texto)):
-        return "Listo, sin nombre. Tus puntos se siguen sumando. Gracias por avisar."
+        return "Listo, sin nombre. Tus puntos se siguen sumando igual. Gracias por avisar."
     nombre = reglas.limpiar_nombre(re.sub(r"^(me llamo|soy|mi nombre es|ponme|pon)\s+", "", texto, flags=re.I).strip(" .!"))
     if not nombre or len(nombre.split()) > 4:
-        return "No pude tomar ese nombre. Escríbeme solo el nombre o apodo, sin números."
+        return "No pude anotar ese nombre. Escríbeme solo el nombre o apodo, sin números."
     reglas.sumar_puntos(mensaje.remitente_hash, 0, nombre=nombre)
     colaborador = reglas.colaborador_de(mensaje.remitente_hash)
     return f"Gracias, {nombre}. Llevas {colaborador.puntos} puntos. La tabla está en {settings.SITIO_URL}/riesgos/puntos/"
@@ -249,7 +249,7 @@ def _pasar_a_coordinacion(conversacion, mensaje):
     mensaje.save(update_fields=["candidato", "estado_cola"])
     conversacion.espera, conversacion.intentos = "", 0
     conversacion.save()
-    respuesta = "Gracias por avisar. Con lo que tengo no alcanzo a ponerlo en el mapa, así que lo paso a coordinación para que lo revise una persona. Si es una emergencia, llama al 911."
+    respuesta = "Gracias por avisar. Con lo que tengo todavía no puedo ponerlo en el mapa, así que lo paso a coordinación para que lo revise una persona. Si es una emergencia, llama al 911."
     _responder(conversacion, mensaje, respuesta)
     return respuesta
 
@@ -258,7 +258,7 @@ def _publicar(conversacion, mensaje, tipo, b):
     huella = mensaje.remitente_hash
     hace_una_hora = timezone.now() - timedelta(hours=1)
     if Reporte.objects.filter(huella=huella, creado_en__gt=hace_una_hora).count() >= settings.LIMITE_REPORTES_HORA:
-        respuesta = "Ya enviaste muchos avisos en la última hora. Espera un rato y vuelve a escribirme. Si es una emergencia, llama al 911."
+        respuesta = "Ya enviaste muchos avisos en la última hora. Espera un rato para enviar otro. Si es una emergencia, llama al 911."
         _responder(conversacion, mensaje, respuesta)
         return respuesta
 
@@ -302,7 +302,7 @@ def _publicar(conversacion, mensaje, tipo, b):
     enlace = f"{settings.SITIO_URL}/riesgos/?r={r.id_publico}"
     colaborador = resultado.colaborador
     if resultado.duplicado:
-        partes = [f"Eso ya estaba en el mapa. Tu aviso confirma que sigue ahí y renueva su plazo:\n{enlace}"]
+        partes = [f"Eso ya estaba en el mapa. Tu aviso confirma que sigue ahí y lo deja más tiempo en el mapa:\n{enlace}"]
     else:
         partes = [
             f"✅ Publicado: *{r.nombre}*{' · ' + r.zona.nombre if r.zona else ''}\n{enlace}",

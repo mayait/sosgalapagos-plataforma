@@ -298,18 +298,30 @@
     }
   });
 
-  // ── Bienvenida: la primera vez explica que el azul no es agua ──────────────
+  // ── «El azul no es agua»: una nota que no bloquea el mapa ──────────────────
+  // La primera vez sale una franja con una X; «Saber más» abre el texto completo. Al cerrar
+  // cualquiera de las dos no vuelve a salir (misma clave que la bienvenida de antes).
+  const notaAzul = document.getElementById('nota-azul');
   const bienvenida = document.getElementById('bienvenida');
-  if (bienvenida && bienvenida.showModal) {
-    const CLAVE = 'sos-bienvenida-azul-1';
+  const CLAVE_AZUL = 'sos-bienvenida-azul-1';
+  const guardarAzul = () => { try { localStorage.setItem(CLAVE_AZUL, '1'); } catch (e) { /* sin almacenamiento */ } };
+  if (notaAzul) {
     let vista = false;
-    try { vista = localStorage.getItem(CLAVE) === '1'; } catch (e) { /* sin almacenamiento: se muestra */ }
-    const guardar = () => { try { localStorage.setItem(CLAVE, '1'); } catch (e) { /* sin almacenamiento */ } };
-    if (!vista) bienvenida.showModal();
-    bienvenida.addEventListener('close', guardar);
+    try { vista = localStorage.getItem(CLAVE_AZUL) === '1'; } catch (e) { /* sin almacenamiento: se muestra */ }
+    notaAzul.hidden = vista;
+    notaAzul.addEventListener('click', (e) => {
+      if (e.target.closest('[data-nota-azul-cerrar]')) { notaAzul.hidden = true; guardarAzul(); }
+      else if (e.target.closest('[data-nota-azul-mas]') && bienvenida) {
+        if (bienvenida.showModal) bienvenida.showModal(); else bienvenida.setAttribute('open', '');
+      }
+    });
+  }
+  if (bienvenida) {
+    const cerrar = () => { if (bienvenida.close) bienvenida.close(); else bienvenida.removeAttribute('open'); };
+    bienvenida.addEventListener('close', () => { guardarAzul(); if (notaAzul) notaAzul.hidden = true; });
     bienvenida.addEventListener('click', (e) => {
-      if (e.target.closest('[data-bienvenida-cerrar]')) { guardar(); if (e.target.tagName !== 'A') bienvenida.close(); }
-      else if (e.target === bienvenida) bienvenida.close(); // toque fuera de la caja
+      if (e.target.closest('[data-bienvenida-cerrar]')) { guardarAzul(); if (e.target.tagName !== 'A') cerrar(); }
+      else if (e.target === bienvenida) cerrar(); // toque fuera de la caja
     });
   }
 

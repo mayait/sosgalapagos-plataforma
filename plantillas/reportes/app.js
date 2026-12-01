@@ -212,7 +212,7 @@
       // El permiso se pide lo primero, dentro del mismo toque: si se espera a otra cosa antes,
       // Safari (iPhone) ya no muestra la pregunta.
       const permiso = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-      if (permiso !== 'granted') return decir('Sin permiso', '<p>Sin tu permiso no podemos avisarte. Puedes darlo más tarde tocando otra vez.</p>');
+      if (permiso !== 'granted') return decir('Falta tu permiso', '<p>Para avisarte necesitamos tu permiso. Puedes darlo cuando quieras: vuelve a tocar <b>«Recibir avisos»</b>.</p>');
       const r = await registro();
       const nueva = (await r.pushManager.getSubscription()) || (await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(CFG.publica) }));
       const respuesta = await guardar(nueva.toJSON());
@@ -220,9 +220,8 @@
       suscripcion = nueva;
       await elegir('<p>En unos segundos te llega un <b>aviso de prueba</b>. Ahora elige de qué quieres enterarte.</p>');
       return;
-      decir('Avisos encendidos', '<p>En unos segundos te llega un <b>aviso de prueba</b>. Si no llega, revisa que las notificaciones estén permitidas y que el teléfono no esté en modo «No molestar».</p><p class="nota">Te avisaremos cuando se confirme un peligro nuevo. Es información preliminar, no oficial.</p>');
     } catch (e) {
-      decir('No se pudo', `<p>No se pudieron encender los avisos en este navegador. Intenta de nuevo en un momento.</p><p class="nota">${String(e && e.message || e).slice(0, 140)}</p>`);
+      decir('No se encendieron los avisos', `<p>Algo falló en este navegador. Intenta de nuevo en un momento.</p><p class="nota">${String(e && e.message || e).slice(0, 140)}</p>`);
     } finally { ocupado = false; pintar(); }
   }
 
@@ -250,7 +249,7 @@
       await guardar({ endpoint: suscripcion.endpoint, baja: true }).catch(() => {});
       await suscripcion.unsubscribe().catch(() => {});
       suscripcion = null; pintar();
-      decir('Avisos apagados', '<p>Ya no recibirás avisos en este dispositivo. Puedes volver a encenderlos cuando quieras.</p>');
+      decir('Avisos apagados', '<p>Ya no te llegarán avisos a este teléfono o computador. Puedes volver a encenderlos cuando quieras.</p>');
     }, { once: true });
   }
 

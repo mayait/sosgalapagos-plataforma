@@ -124,6 +124,34 @@ def prueba_el_duplicado_renueva_el_plazo_del_original(agua):
     assert original.vence_en == ahora + timedelta(hours=10)
 
 
+def prueba_el_mismo_envio_repetido_no_se_duplica_ni_confirma_ni_suma(agua):
+    # El teléfono cortó la espera y lo reenvió desde su cola, pero el servidor ya lo tenía.
+    # La segunda vez llega sin la galleta (se perdió con la respuesta): otra huella.
+    from reportes.models import Colaborador, Confirmacion
+
+    visto = timezone.now().replace(microsecond=123000)
+    primero = crear(agua, visto_en=visto, ahora=visto + timedelta(seconds=40), reenvio_posible=True)
+    puntos = Colaborador.objects.get(huella="a").puntos
+    otra_vez = crear(agua, huella="b", visto_en=visto, ahora=visto + timedelta(minutes=3), reenvio_posible=True)
+    assert otra_vez.duplicado is True and otra_vez.reporte.pk == primero.reporte.pk and otra_vez.puntos == 0
+    assert Reporte.objects.filter(tipo=agua).count() == 1
+    assert Confirmacion.objects.count() == 0
+    assert Colaborador.objects.get(huella="a").puntos == puntos and not Colaborador.objects.filter(huella="b", puntos__gt=0).exists()
+    # Otro vecino que ve lo mismo en otro momento sí confirma.
+    assert crear(agua, huella="c", visto_en=visto + timedelta(minutes=5), ahora=visto + timedelta(minutes=6), reenvio_posible=True).duplicado is True
+    assert Confirmacion.objects.count() == 1
+
+
+def prueba_fuera_del_formulario_la_misma_hora_no_es_un_reenvio(agua):
+    # Dos fotos del mismo mensaje de WhatsApp: misma hora, mismo tipo, cerca. Siguen el camino de siempre.
+    from reportes.models import Confirmacion
+
+    visto = timezone.now().replace(microsecond=0)
+    crear(agua, visto_en=visto, ahora=visto)
+    crear(agua, huella="b", visto_en=visto, ahora=visto)
+    assert Confirmacion.objects.count() == 1  # la segunda confirma la primera, como cualquier duplicado
+
+
 # ── Confirmaciones ────────────────────────────────────────────────────────────
 
 

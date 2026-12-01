@@ -132,7 +132,7 @@ def reportar(request):
     huella, nuevo = _huella(request)
     hace_una_hora = timezone.now() - timedelta(hours=1)
     if Reporte.objects.filter(huella=huella, creado_en__gt=hace_una_hora).count() >= settings.LIMITE_REPORTES_HORA:
-        return JsonResponse({"error": "Ya enviaste muchos reportes en la última hora. Espera un rato y vuelve a intentarlo. Si es una emergencia, llama al 911."}, status=429)
+        return JsonResponse({"error": "Ya enviaste muchos reportes en la última hora. Espera un rato para enviar otro. Si es una emergencia, llama al 911."}, status=429)
 
     tipo = TipoRiesgo.objects.filter(codigo=request.POST.get("tipo"), activo=True).first()
     if not tipo:
@@ -143,7 +143,7 @@ def reportar(request):
         try:
             foto, ubicacion_foto = fotos.procesar(request.FILES["foto"])
         except Exception:
-            return JsonResponse({"error": "No pude leer la foto. Prueba con otra."}, status=400)
+            return JsonResponse({"error": "No pudimos leer la foto. Prueba con otra."}, status=400)
 
     lat, lon = _numero(request.POST.get("lat")), _numero(request.POST.get("lon"))
     if lat is None or lon is None:
@@ -201,6 +201,7 @@ def reportar(request):
         nombre_autor=request.POST.get("nombre") or "",
         precision_m=round(precision) if precision and precision < 100000 else None,
         zona=zona_de(punto),
+        reenvio_posible=True,  # el teléfono pudo cortar la espera y reenviarlo desde su cola
     )
     r = resultado.reporte
     return _con_galleta(
@@ -347,7 +348,7 @@ def confirmar(request, id_publico):
         mensaje = "Ya lo anotamos. Gracias."
     else:
         reporte = reglas.confirmar(reporte, tipo, huella)
-        mensaje = "Gracias. Renovamos el aviso." if tipo == TipoConfirmacion.SIGUE_AHI else "Gracias por avisar."
+        mensaje = "Gracias. El aviso se queda más tiempo en el mapa." if tipo == TipoConfirmacion.SIGUE_AHI else "Gracias por avisar."
     reporte = Reporte.objects.select_related("tipo", "zona").get(pk=reporte.pk)
     respuesta = render(request, "parciales/ficha.html", _contexto_ficha(reporte, huella, mensaje))
     respuesta["HX-Trigger"] = "reportes-cambiaron"
@@ -410,7 +411,7 @@ def manifiesto_app(request):
             "id": "/riesgos/",  # se mantiene el de la primera versión: quien ya la instaló conserva su app
             "name": "SOS Galápagos",
             "short_name": "SOS Galápagos",
-            "description": "Mapa de riesgos, clima en vivo y avisos de la emergencia en Galápagos. Información preliminar, no oficial.",
+            "description": "Mapa de riesgos, clima en vivo y avisos de la emergencia en Galápagos. Información de apoyo, no oficial.",
             "lang": "es",
             "start_url": "/riesgos/",
             "scope": "/",
@@ -424,7 +425,6 @@ def manifiesto_app(request):
             "shortcuts": [
                 {"name": "Reportar", "url": "/riesgos/reportar/"},
                 {"name": "Clima", "url": "/clima/"},
-                {"name": "Lluvia y viento", "url": "/riesgos/mapa-del-tiempo/"},
                 {"name": "Línea del tiempo", "url": "/riesgos/informe/"},
             ],
         },
@@ -523,7 +523,11 @@ def relieve(request, ruta):
 
 @require_GET
 def tiempo(request):
-    """Mapa de lluvia y viento de los modelos, animado. Los datos los sirve la API de esta aplicación."""
+    """Mapa de lluvia y viento de los modelos, animado. Los datos los sirve la API de esta aplicación.
+
+    Sin ruta desde el 1-dic-2026: /riesgos/mapa-del-tiempo/ redirige a /clima/#cLluviaMapa (reportes/rutas.py).
+    Se conserva para volver atrás si hiciera falta.
+    """
     return render(request, "reportes/tiempo.html", {"datos": "/riesgos/api/clima/lluvia-mapa.json"})
 
 
@@ -633,7 +637,7 @@ def ubicar(request, id_publico):
         return JsonResponse({"error": "Esta foto ya no necesita que la ubiquen. Gracias."}, status=410)
     hace_una_hora = timezone.now() - timedelta(hours=1)
     if Ubicacion.objects.filter(huella=huella, creada_en__gt=hace_una_hora).count() >= settings.LIMITE_UBICAR_HORA:
-        return JsonResponse({"error": "Ya ubicaste muchas fotos en la última hora. Gracias: descansa un rato."}, status=429)
+        return JsonResponse({"error": "Ya ubicaste muchas fotos en la última hora. Gracias. Puedes seguir en un rato."}, status=429)
     lat, lon = _numero(request.POST.get("lat")), _numero(request.POST.get("lon"))
     if lat is None or lon is None:
         return JsonResponse({"error": "Mueve el mapa hasta que el pin quede donde se tomó la foto."}, status=400)

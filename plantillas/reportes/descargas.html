@@ -5,6 +5,7 @@
 {% block contenido %}
 <main class="pagina ancha">
   <h1 class="form-titulo">Descargar capas</h1>
+  <p class="atajos-linea descargas-cruces"><a href="/#informes">Informes en PDF</a> · <a href="/clima/?vista=ciencia">Datos del clima</a> · <a href="{% url 'reportes:creditos' %}">Créditos y licencias</a></p>
   <p class="form-ayuda">Todas las capas del mapa, en Shapefile y GeoJSON. Coordenadas WGS 84 (EPSG:4326) y atributos en UTF-8. Cada archivo trae su fuente y su licencia; quién hizo cada capa está en <a href="{% url 'reportes:creditos' %}">Créditos</a>. <b>Los modelos son estimaciones propias, no datos oficiales.</b></p>
   <div id="descargas" aria-busy="true"><p class="vacio">Cargando la lista de capas…</p></div>
   <details class="ayuda-descargas">

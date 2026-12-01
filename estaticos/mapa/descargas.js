@@ -45,5 +45,5 @@
     caja.innerHTML = h || '<p class="vacio">No hay capas publicadas en este momento.</p>';
     caja.removeAttribute('aria-busy');
   }
-  iniciar().catch(() => { caja.innerHTML = '<p class="vacio">No se pudo cargar la lista de capas. Vuelve a intentarlo en un momento.</p>'; });
+  iniciar().catch(() => { caja.innerHTML = '<p class="vacio">No se pudo cargar la lista de capas. Revisa tu señal y vuelve a intentarlo en un momento.</p>'; });
 })();

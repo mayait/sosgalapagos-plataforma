@@ -17,13 +17,14 @@
   {# 1 · Foto #}
   <section x-show="paso === 1">
     <h1 class="form-titulo">¿Qué ves?</h1>
+    <p class="form-ayuda">Tu aviso sale en el mapa al instante para que lo vean tus vecinos. Si alguien está en peligro, llama primero al 911.</p>
     <p class="form-ayuda">Toma una foto del lugar. Con la foto ubicamos el punto en el mapa.</p>
     {# Dos entradas: con «capture» el teléfono abre la cámara; sin él, la galería o los archivos #}
     <input type="file" accept="image/*" capture="environment" x-ref="camara" hidden @change="alElegirFoto($event)">
     <input type="file" accept="image/*" x-ref="galeria" hidden @change="alElegirFoto($event)">
     <button type="button" class="foto-boton" @click="$refs.camara.click()">
       <svg><use href="#i-camara"/></svg>
-      <span>Tomar foto<br><small>No fotografíes caras ni documentos</small></span>
+      <span>Tomar foto<br><small>Que no salgan caras ni documentos</small></span>
     </button>
     <button type="button" class="boton galeria" @click="$refs.galeria.click()">
       <svg><use href="#i-galeria"/></svg>Elegir de la galería
@@ -35,12 +36,12 @@
   {# 2 · Tipo #}
   <section x-show="paso === 2">
     <h1 class="form-titulo">¿Qué está pasando?</h1>
-    <p class="form-ayuda">Elige lo que más se parece.</p>
+    <p class="form-ayuda">Elige lo que más se parezca.</p>
     {# Tres clases de aviso: un peligro, algo bueno y dónde ayudar #}
     {% regroup tipos by get_clase_display as grupos %}
     {% for grupo in grupos %}
-    <div class="campo-titulo">{{ grupo.grouper }}</div>
-    <div class="rejilla">
+    <div class="campo-titulo" id="grupo-tipo-{{ forloop.counter }}">{{ grupo.grouper }}</div>
+    <div class="rejilla" role="group" aria-labelledby="grupo-tipo-{{ forloop.counter }}">
       {% for t in grupo.list %}
       <button type="button" class="opcion clase-{{ t.clase }}" :aria-pressed="tipo === '{{ t.codigo }}'" @click="elegirTipo('{{ t.codigo }}', '{{ t.clase }}', {{ t.pide_contacto|yesno:'true,false' }}, {{ t.pide_duracion|yesno:'true,false' }})">
         <svg><use href="#i-{{ t.icono }}"/></svg>{{ t.nombre }}
@@ -93,16 +94,16 @@
       <template x-for="paso in (avisoGps?.pasos || [])" :key="paso"><span x-text="paso"></span></template>
     </div>
 
-    <div class="campo-titulo" x-show="clase === 'riesgo'">¿Se puede pasar?</div>
-    <div class="chips" x-show="clase === 'riesgo'">
+    <div class="campo-titulo" id="titulo-gravedad" x-show="clase === 'riesgo'">¿Se puede pasar?</div>
+    <div class="chips" role="group" aria-labelledby="titulo-gravedad" x-show="clase === 'riesgo'">
       {% for valor, nombre in gravedades %}
       <button type="button" :aria-pressed="gravedad === '{{ valor }}'" @click="gravedad = '{{ valor }}'">{{ nombre }}</button>
       {% endfor %}
     </div>
 
     <div x-show="pideDuracion">
-      <div class="campo-titulo">¿Cuánto tiempo va a estar así?</div>
-      <div class="chips">
+      <div class="campo-titulo" id="titulo-duracion">¿Cuánto tiempo va a estar así?</div>
+      <div class="chips" role="group" aria-labelledby="titulo-duracion">
         <button type="button" :aria-pressed="duraDias === 3" @click="duraDias = 3">Unos días</button>
         <button type="button" :aria-pressed="duraDias === 7" @click="duraDias = 7">Una semana</button>
         <button type="button" :aria-pressed="duraDias === 14" @click="duraDias = 14">Dos semanas</button>
@@ -113,21 +114,21 @@
       <p class="nota-ayuda">El aviso se queda en el mapa ese tiempo. Si lo arreglan antes, cualquiera puede avisar que «ya no está».</p>
     </div>
 
-    <p class="nota-ayuda" x-show="clase === 'observa'">Esto no es una emergencia: es lo que viste, y sirve para corregir el mapa de riesgo. Una foto ayuda mucho.</p>
+    <p class="nota-ayuda" x-show="clase === 'observa'">Aquí cuentas lo que viste, aunque no sea una emergencia. Con eso corregimos el mapa de riesgo. Una foto ayuda mucho.</p>
 
-    <div class="campo-titulo" x-text="clase === 'riesgo' ? 'Nota (opcional)' : 'Cuéntalo en una línea'"></div>
-    <textarea class="nota" maxlength="280" x-model="nota" :placeholder="ejemploDeNota"></textarea>
+    <label class="campo-titulo" for="campo-nota" x-text="clase === 'riesgo' ? 'Nota (opcional)' : 'Cuéntalo en una línea'">Nota (opcional)</label>
+    <textarea class="nota" id="campo-nota" maxlength="280" x-model="nota" :placeholder="ejemploDeNota" :aria-label="clase === 'riesgo' ? 'Nota (opcional)' : 'Cuéntalo en una línea'"></textarea>
     <p class="nota-ayuda">No escribas nombres, teléfonos ni cédulas: todo se publica al instante. Si escribes un número largo, se oculta.</p>
 
     <div x-show="pideContacto">
-      <div class="campo-titulo">Teléfono de contacto del lugar</div>
-      <input class="campo-texto" type="tel" inputmode="tel" maxlength="20" x-model="contacto" placeholder="Ejemplo: 05 252 0000 o 099 000 0000" autocomplete="off">
+      <label class="campo-titulo" for="campo-contacto">Teléfono de contacto del lugar</label>
+      <input class="campo-texto" id="campo-contacto" type="tel" inputmode="tel" maxlength="20" x-model="contacto" placeholder="Ejemplo: 05 252 0000 o 099 000 0000" autocomplete="off">
       <p class="nota-ayuda">El del centro de acopio o de la institución, para que la gente llame antes de ir. No pongas un teléfono personal sin permiso.</p>
     </div>
 
-    <div class="campo-titulo">Tu nombre o apodo <small>(opcional)</small></div>
-    <input class="campo-texto" type="text" maxlength="40" x-model="nombre" placeholder="Para sumar puntos y aparecer en la tabla" autocomplete="nickname">
-    <p class="nota-ayuda">Cada aviso suma puntos. Solo se muestra este nombre; nada más de ti. <a href="{% url 'reportes:puntos' %}">Ver la tabla</a></p>
+    <label class="campo-titulo" for="campo-apodo">¿Cómo quieres aparecer en la tabla de vecinos? <small>(apodo, opcional)</small></label>
+    <input class="campo-texto" id="campo-apodo" type="text" maxlength="40" x-model="nombre" placeholder="p. ej. Vecina de Miraflores" autocomplete="nickname" aria-describedby="ayuda-apodo">
+    <p class="nota-ayuda" id="ayuda-apodo">Se verá en público: no pongas tu nombre completo ni una dirección. Cada aviso suma puntos en la <a href="{% url 'reportes:puntos' %}">tabla de vecinos</a>.</p>
 
     <p class="nota-ayuda envio-aviso">Al enviar aceptas que usemos este reporte para tomar decisiones en la emergencia y mejorar los modelos de riesgo, como explica la página de <a href="/privacidad">privacidad y uso de datos</a>. No te contactaremos ni lo usaremos con fines comerciales.</p>
     <p class="form-error" x-show="error" x-text="error" role="alert"></p>

@@ -1,6 +1,7 @@
 # SOS Galápagos · © 2026 Universidad San Francisco de Quito (USFQ) · Autor: Julián Maya <jamaya@usfq.edu.ec>
 # Licencia Apache 2.0 (ver LICENSE y NOTICE): puede reutilizarse dando crédito.
 from django.urls import path
+from django.views.generic import RedirectView
 
 from . import vistas
 
@@ -16,7 +17,9 @@ urlpatterns = [
     path("puntos/", vistas.puntos, name="puntos"),
     path("ubicar/", vistas.ubicar_lista, name="ubicar_lista"),
     path("ubicar/<str:id_publico>/", vistas.ubicar, name="ubicar"),
-    path("mapa-del-tiempo/", vistas.tiempo, name="tiempo"),
+    # «Lluvia y viento» vive ahora en /clima/ (1-dic-2026). La vista y la plantilla se conservan
+    # (vistas.tiempo, reportes/tiempo.html) por si hay que volver atrás. 302 hasta confirmarlo; luego 301.
+    path("mapa-del-tiempo/", RedirectView.as_view(url="/clima/#cLluviaMapa", permanent=False), name="tiempo"),
     path("avisos/suscribir/", vistas.push_suscribir, name="push_suscribir"),
     path("r/<str:id_publico>/", vistas.ficha, name="ficha"),
     path("r/<str:id_publico>/confirmar/", vistas.confirmar, name="confirmar"),

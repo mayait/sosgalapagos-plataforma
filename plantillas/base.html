@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#ffffff">
   {# El título y la descripción de cada página se capturan una vez y se usan también en la vista previa de WhatsApp. #}
   {% captura titulo_pagina %}{% block titulo %}Mapa de riesgos{% endblock %}{% endcaptura %}
-  {% captura descripcion_pagina %}{% block descripcion %}Los vecinos marcan en el mapa los lugares de riesgo, las cosas buenas y dónde ayudar en Galápagos. Emergencias: 911.{% endblock %}{% endcaptura %}
+  {% captura descripcion_pagina %}{% block descripcion %}Lo que avisan los vecinos de Galápagos: dónde hay peligro, qué buenas noticias hay y dónde hace falta ayuda. Emergencias: 911.{% endblock %}{% endcaptura %}
   <title>{{ titulo_pagina }} · SOS Galápagos</title>
   <meta name="description" content="{{ descripcion_pagina }}">
   {% block compartir %}{% with c=compartir %}

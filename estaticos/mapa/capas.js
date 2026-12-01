@@ -570,7 +570,7 @@
           <span class="interruptor"></span><span class="capa-nombre">${x(c.titulo)}<span class="capa-fuente">${x(SOS.atribucionDe(c))}${elementosDe(c)}</span></span></button>${descargasDe(c)}`;
         if (on) {
           h += '<div class="capa-detalle">';
-          if (c.zoom_min && zoom < c.zoom_min) h += '<span class="capa-lejos">Acércate para verla.</span>';
+          if (c.zoom_min && zoom < c.zoom_min) h += '<span class="capa-lejos">Acerca el mapa para verla.</span>';
           if (c.descripcion) h += `<em>${x(c.descripcion)}</em>`;
           for (const l of leyenda(c)) h += `<span>${muestra(l)}${x(l.texto)}</span>`;
           h += '</div>';
@@ -585,7 +585,7 @@
       h += `<div class="capas-grupo"><div class="capas-titulo">Descargar todas las capas</div><span class="capa-descargas todo">
         <a href="${x(conV(u + estado.todo.shp.url))}" download>↓ Shapefile <i>${x(estado.todo.shp.tam)}</i></a>
         <a href="${x(conV(u + estado.todo.geojson.url))}" download>↓ GeoJSON <i>${x(estado.todo.geojson.tam)}</i></a></span>
-        <p class="capas-nota">Coordenadas WGS 84 (EPSG:4326). Cada archivo trae su fuente y su licencia. Los modelos son estimaciones propias, no datos oficiales.</p>
+        <p class="capas-nota">Coordenadas WGS 84 (EPSG:4326). Cada archivo trae su fuente y su licencia. Los modelos son estimaciones propias, no datos oficiales. <a href="/riesgos/descargas/">Todas las descargas, capa por capa →</a></p>
         <p class="capas-nota"><a href="${x(SOS.paginaCreditos())}">Quién hizo cada capa: créditos y licencias →</a></p></div>`;
     }
     const cuerpo = document.getElementById('capas-cuerpo'), altura = cuerpo.scrollTop;
@@ -870,8 +870,30 @@
       // Un enlace compartido desde la ficha de una capa (/riesgos/?capa=<id>#lat,lon,z) la enciende.
       const pedida = new URLSearchParams(location.search).get('capa');
       if (pedida && estado.capas.some((c) => c.id === pedida) && !arranque.includes(pedida)) arranque.push(pedida);
+      // En el teléfono, las capas que /mapas marca pesadas para el móvil (visible_movil: false) y que
+      // aquí salen igual (CAPAS_SIEMPRE_GRUPOS, p. ej. la susceptibilidad, ~2 MB) se bajan después de
+      // que el mapa base termine de dibujarse: así no le quitan señal a las calles ni a los pines.
+      // Quedan marcadas como encendidas desde el principio, para que el panel y lo guardado no cambien.
+      const despues = [];
       for (const capa of estado.orden) {
-        if (arranque.includes(capa.id)) { estado.encendidas.add(capa.id); await encender(capa); }
+        if (!arranque.includes(capa.id)) continue;
+        estado.encendidas.add(capa.id);
+        if (SOS.esMovil() && capa.visible_movil === false && capa.id !== pedida) despues.push(capa);
+        else await encender(capa);
+      }
+      if (despues.length) {
+        let hecho = false;
+        const ponerPesadas = async () => {
+          if (hecho) return;
+          hecho = true;
+          for (const capa of despues) {
+            // Si la persona la apagó entretanto, o una actualización ya la volvió a dibujar, no se repite.
+            if (estado.encendidas.has(capa.id) && !(estado.puestas[capa.id] || []).length) await encender(capa);
+          }
+          pintarLeyenda();
+        };
+        mapa.once('idle', ponerPesadas);
+        setTimeout(ponerPesadas, 4000); // por si el mapa ya estaba quieto y no vuelve a avisar
       }
       pintarLeyenda();
       // Si la persona entró en 3D antes de que llegara el manifiesto, los volúmenes se ponen ahora.

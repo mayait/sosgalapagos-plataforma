@@ -114,15 +114,24 @@
     },
   };
 
-  SOS.enviarReporte = (campos) => {
+  // `limiteMs`: si el servidor no empieza a responder en ese tiempo, se corta (AbortError) y quien
+  // llama lo guarda en la cola. Solo lo usa el envío a mano; la cola espera lo que haga falta, para
+  // que una foto con señal lenta pero viva llegue. El límite se quita en cuanto llegan las cabeceras.
+  // Si el servidor sí lo había recibido, el reenvío no lo duplica (reglas.crear_reporte).
+  SOS.enviarReporte = async (campos, limiteMs) => {
     const cuerpo = new FormData();
     for (const [k, v] of Object.entries(campos)) {
       if (v == null || v === '') continue;
       if (v instanceof Blob) cuerpo.append(k, v, 'foto.jpg'); else cuerpo.append(k, v);
     }
-    return fetch(SOS.cfg.reportar || '/riesgos/reportar/', {
-      method: 'POST', body: cuerpo, headers: { 'X-CSRFToken': SOS.galleta('csrftoken') },
-    });
+    const corte = limiteMs && window.AbortController ? new AbortController() : null;
+    const reloj = corte ? setTimeout(() => corte.abort(), limiteMs) : null;
+    try {
+      return await fetch(SOS.cfg.reportar || '/riesgos/reportar/', {
+        method: 'POST', body: cuerpo, headers: { 'X-CSRFToken': SOS.galleta('csrftoken') },
+        signal: corte ? corte.signal : undefined,
+      });
+    } finally { clearTimeout(reloj); }
   };
 
   window.addEventListener('online', () => SOS.cola.enviarPendientes());
