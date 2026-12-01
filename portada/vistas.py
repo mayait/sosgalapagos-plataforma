@@ -155,7 +155,7 @@ def robots(request):
 @cache_control(max_age=3600)
 def sitemap(request):
     sitio = request.build_absolute_uri("/").rstrip("/")
-    rutas = ["/", "/riesgos/", "/riesgos/informe/", "/clima/", "/riesgos/mapa-del-tiempo/", "/riesgos/descargas/", "/privacidad"]
+    rutas = ["/", "/riesgos/", "/riesgos/informe/", "/clima/", "/riesgos/descargas/", "/privacidad"]
     urls = "".join(f"<url><loc>{sitio}{r}</loc></url>" for r in rutas)
     return HttpResponse(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
                         content_type="application/xml")
