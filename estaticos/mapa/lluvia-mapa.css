@@ -84,7 +84,7 @@
 @media (max-width:640px){.lm-hora span{display:none}.lm-aviso{font-size:10.5px}}
 @media (prefers-reduced-motion:reduce){.lm-play{transition:none}}
 
-/* ── Reel: las próximas horas animadas solas, sin controles (la portada). Prefijo «lr-». ──────────────
+/* ── Reel: las próximas horas animadas solas, con la barra del tiempo debajo (/clima). Prefijo «lr-». ──
    Es el mapa del reel del clima: mar azul claro, islas en crema con su contorno, reloj con marco negro,
    puntos rojos en los puertos. Marca: rojo, negro y blanco; los azules son la lluvia, no la marca. */
 .lr{--lr-titulo:var(--titulo,"Helvetica Neue",Helvetica,Arial,sans-serif);color:#000;font-family:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;line-height:1.2}
@@ -104,17 +104,35 @@
 .lr-reloj{position:absolute;z-index:600;left:10px;top:10px;width:146px;padding:8px 9px 7px;border:2px solid #000;background:rgba(255,255,255,.94);box-sizing:border-box}
 .lr-reloj b{display:block;font:900 26px/1 var(--lr-titulo);letter-spacing:-.01em}
 .lr-reloj span{display:block;margin-top:5px;font:800 9px/1 var(--lr-titulo);letter-spacing:.04em;text-transform:uppercase;color:#b5161c;white-space:nowrap}
-.lr-play{position:absolute;z-index:600;right:4px;top:4px;width:48px;height:48px;padding:0;border:0;background:none;color:#000;cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
+.lr-play{position:relative;flex:none;width:48px;height:48px;margin-left:-2px;padding:0;border:0;background:none;color:#000;cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
 .lr-play::before{content:"";position:absolute;inset:6px;border-radius:50%;border:1.5px solid #000;background:rgba(255,255,255,.94)}
 .lr-play svg{position:relative;width:12px;height:12px}
 .lr-play:focus-visible{outline:none}
 .lr-play:focus-visible::before{outline:3px solid #e11b22;outline-offset:2px}
+/* Barra del tiempo (la de «Lluvia y viento», ahora bajo el reel): play, la hora y la pista, que va sobre el mismo
+   eje que la tira de abajo. Toda la franja de 48 px se arrastra con el dedo. */
+.lr{--lr-col:122px}
+.lr-tiempo{display:grid;grid-template-columns:var(--lr-col) minmax(0,1fr);align-items:center;margin-top:8px}
+.lr-mando{display:flex;align-items:center;gap:4px;min-width:0}
+.lr-hora{min-width:0;line-height:1}
+.lr-hora b{display:block;font:900 18px/1 var(--lr-titulo);font-variant-numeric:tabular-nums}
+.lr-hora span{display:block;margin-top:3px;font:800 9px/1 var(--lr-titulo);letter-spacing:.04em;text-transform:uppercase;color:#b5161c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lr-pista{position:relative;height:48px;display:flex;align-items:center;touch-action:pan-y;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lr-rango{width:100%;height:48px;margin:0;padding:0;background:transparent;-webkit-appearance:none;appearance:none;pointer-events:none}
+.lr-rango::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#b5161c var(--p,0%),#d9e0e4 var(--p,0%))}
+.lr-rango::-moz-range-track{height:6px;border-radius:3px;background:#d9e0e4}
+.lr-rango::-moz-range-progress{height:6px;border-radius:3px;background:#b5161c}
+.lr-rango::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:#000;border:3px solid #fff;box-shadow:0 0 0 1.5px #000}
+.lr-rango::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#000;border:3px solid #fff;box-shadow:0 0 0 1.5px #000}
+.lr-rango:focus{outline:none}
+.lr-rango:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 1.5px #000,0 0 0 5px rgba(225,27,34,.45)}
+.lr-rango:focus-visible::-moz-range-thumb{box-shadow:0 0 0 1.5px #000,0 0 0 5px rgba(225,27,34,.45)}
 .lr-leyenda{position:absolute;z-index:600;left:10px;bottom:10px;width:128px;padding:5px 8px 7px;background:rgba(255,255,255,.9);font-size:11px;font-weight:600;box-sizing:border-box}
 .lr-leyenda div{display:flex;justify-content:space-between}
 .lr-leyenda canvas{display:block;width:100%;height:7px;margin-top:4px}
 .lr-credito{position:absolute;z-index:600;right:8px;bottom:8px;padding:3px 6px;background:rgba(255,255,255,.85);font-size:10.5px;font-weight:600;color:#333}
 /* Tira «¿A qué hora llueve más en cada isla?» */
-.lr-tira{--lr-col:122px;margin-top:14px}
+.lr-tira{margin-top:10px}
 .lr-tira h3{margin:0 0 10px;font:800 12px/1.25 var(--lr-titulo);letter-spacing:.02em;text-transform:uppercase}
 .lr-filas{position:relative}
 .lr-fila{display:grid;grid-template-columns:var(--lr-col) minmax(0,1fr);align-items:end;height:36px;margin-bottom:6px}
@@ -142,7 +160,8 @@
   .lr-reloj span{font-size:10.5px}
   .lr-leyenda{left:14px;bottom:14px;width:160px;font-size:12px}
   .lr-credito{font-size:11.5px}
-  .lr-tira{--lr-col:150px}
+  .lr{--lr-col:150px}
+  .lr-hora b{font-size:22px}
   .lr-fila{height:40px}
   .lr-fila b{font-size:11.5px}
   .lr-fila b span{font-size:13px}
