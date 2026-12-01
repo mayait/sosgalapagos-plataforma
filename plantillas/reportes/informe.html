@@ -6,21 +6,28 @@
 <main class="pagina ancha" id="informe" aria-busy="true">
   <h1 class="form-titulo">Línea del tiempo</h1>
   <p class="form-ayuda atajos-linea"><a href="{% url 'reportes:informe' %}?ver=oficial">Solo los documentos oficiales</a> · <a href="{% url 'reportes:informe' %}">Todo</a></p>
-  <p class="form-ayuda">Todo lo que ha pasado, en orden, desde el inicio de la emergencia: lo que reporta la comunidad, los avisos que mandamos a los teléfonos, los comunicados oficiales, las noticias y los informes. Lo que reporta la comunidad y lo que avisamos <b>no es información oficial</b>; lo oficial lleva el nombre de su institución y el enlace al documento.</p>
+  <p class="form-ayuda">Lo que ha pasado desde que empezó la emergencia, día por día: lo que reporta la comunidad, los avisos que mandamos a los teléfonos, los comunicados oficiales, las noticias y los informes. Lo que reporta la comunidad y lo que avisamos <b>no es información oficial</b>; lo oficial lleva el nombre de su institución y el enlace al documento.</p>
 
   {# «Ayúdanos a ubicar»: fotos de los grupos de WhatsApp que llegaron sin lugar. #}
   {% if por_ubicar %}<a class="ubicar-aviso" href="{% url 'reportes:ubicar_lista' %}" id="ayudanos-a-ubicar"><b>{{ por_ubicar }}</b><span><strong>Ayúdanos a ubicar</strong>{% if por_ubicar == 1 %}Una foto llegó{% else %}Fotos que llegaron{% endif %} sin decir dónde. ¿Reconoces el lugar?</span></a>{% endif %}
 
-  <form class="filtros" onsubmit="return false" aria-label="Filtros">
+  <form class="filtros" onsubmit="return false" aria-label="Filtros" role="search">
+    <label class="filtro-buscar">Buscar<input type="search" id="f-buscar" placeholder="Una calle, un barrio, una palabra" autocomplete="off" enterkeyhint="search"></label>
     <label>Zona<select id="f-zona"></select></label>
     <label>Qué ver<select id="f-clase"></select></label>
     <label>Desde<input type="date" id="f-desde"></label>
     <label>Hasta<input type="date" id="f-hasta"></label>
+    <div class="filtro-pie">
+      <label class="filtro-vigentes"><input type="checkbox" id="f-vigentes"> Solo lo que sigue en el mapa</label>
+      <button type="button" class="filtro-quitar" id="f-quitar" hidden>Quitar filtros</button>
+    </div>
   </form>
+  <p class="resultado" id="resultado" aria-live="polite"></p>
 
   <div class="cifras">
     <div class="cifra"><span>Reportes</span><b id="cifra-reportes">…</b><small id="cifra-reportes-sub"></small></div>
     <div class="cifra"><span>Días con reportes</span><b id="cifra-dias">…</b><small id="cifra-dias-sub"></small></div>
+    <a class="cifra cifra-ahora" href="{% url 'reportes:mapa' %}" id="cifra-ahora-enlace"><span>Siguen en el mapa</span><b id="cifra-ahora">…</b><small id="cifra-ahora-sub">Ver el mapa →</small></a>
   </div>
 
   {# Navegador: todo el periodo de un vistazo. Se queda arriba al bajar y lleva a cualquier día con un toque. #}
@@ -35,8 +42,9 @@
     <div class="saltos" id="saltos" role="group" aria-label="Ir rápido a"></div>
   </section>
 
-  <div id="linea"></div>
-  <p class="ficha-pie">Horas de Galápagos. Los días sin nada que contar se juntan en una sola fila. Las marcas redondas son reportes con un punto en el mapa; las cuadradas, sucesos de una zona o de todo Galápagos (avisos, comunicados oficiales, noticias, informes). De noche, de 21:00 a 06:00, los avisos no se mandan a los teléfonos: quedan aquí y a las 06:00 sale un resumen. Los días de lluvia muy fuerte (50 mm o más) llevan una nota con lo que llovió; el detalle de la lluvia y el pronóstico están en <a href="/clima/">/clima</a>.</p>
+  <p class="aviso-carga" id="aviso-carga" role="status" hidden></p>
+  <div id="linea"><p class="vacio">Cargando la línea del tiempo…</p></div>
+  <p class="ficha-pie">Horas de Galápagos. Los días sin novedades se juntan en una sola fila. Las marcas redondas son reportes con un punto en el mapa; las cuadradas, sucesos de una zona o de todo Galápagos (avisos, comunicados oficiales, noticias, informes). Cada reporte dice si sigue en el mapa o si ya salió: un reporte deja el mapa cuando vence o cuando se cierra, y aquí queda. De 21:00 a 06:00 no mandamos avisos a los teléfonos: quedan aquí y a las 06:00 sale un resumen. Los días en que llovió 50 mm o más llevan una nota con lo que llovió; el detalle de la lluvia y el pronóstico están en <a href="/clima/">/clima</a>. Para mandarle a alguien un día, toca «Compartir» junto a la fecha.</p>
   {% include "parciales/firma.html" %}
 </main>
 {% endblock %}

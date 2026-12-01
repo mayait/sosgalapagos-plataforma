@@ -909,3 +909,25 @@ textarea.nota { width: 100%; min-height: 64px; padding: 10px 12px; border: 2px s
 .ubicar-cita { margin: 0 0 14px; padding: 8px 12px; border-left: 3px solid var(--linea); font-size: 14.5px; overflow-wrap: anywhere; }
 .ubicar-mapa { height: 300px; }
 .campo-largo { height: auto; min-height: 76px; padding: 10px 12px; line-height: 1.35; resize: vertical; }
+
+/* ── Línea del tiempo: buscar, «sigue en el mapa», compartir un día ───────── */
+.filtros .filtro-buscar, .filtro-pie { grid-column: 1 / -1; }
+.filtro-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.filtros .filtro-vigentes { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--tinta); cursor: pointer; }
+.filtros .filtro-vigentes input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--negro); }
+.filtro-quitar { min-height: 44px; margin-left: auto; padding: 0 16px; border: 2px solid var(--negro); border-radius: 999px; background: var(--blanco); color: var(--tinta); font: 600 14px/1 var(--texto); }
+.resultado { margin: -6px 0 12px; font-size: 13.5px; font-weight: 600; }
+.resultado:empty { display: none; }
+.cifras .cifra-ahora { grid-column: 1 / -1; text-decoration: none; color: inherit; border-color: var(--negro); }
+.cifra-ahora small { color: var(--tinta); font-weight: 600; }
+@media (min-width: 520px) { .cifras { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cifras .cifra-ahora { grid-column: auto; } }
+.hito-estado { justify-self: start; margin-top: 3px; padding: 2px 8px; border: 1.5px solid var(--linea); border-radius: 999px; font-size: 11.5px; font-weight: 700; line-height: 1.3; color: var(--gris); }
+.hito-estado.vigente { border-color: var(--negro); color: var(--tinta); }
+.hito-abrir.mapa { font-size: 12.5px; color: var(--tinta); }
+.dia { align-items: center; }
+.dia-compartir { margin-left: auto; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--linea); border-radius: 999px; background: var(--blanco); color: var(--tinta); font: 600 13px/1 var(--texto); text-transform: none; }
+.dia-compartir:hover { border-color: var(--negro); }
+.aviso-carga { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--fondo-suave); font-size: 14px; line-height: 1.4; }
+.aviso-carga button { min-height: 44px; margin-left: 4px; padding: 0 14px; border: 2px solid var(--negro); border-radius: 999px; background: var(--blanco); font: 600 14px/1 var(--texto); }
+.hito-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 3px; }
+.hito-pie .hito-estado, .hito-pie .hito-abrir { margin-top: 0; }
