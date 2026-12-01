@@ -1,4 +1,5 @@
 .git
+.github
 .venv
 __pycache__
 *.pyc
@@ -6,4 +7,10 @@ medios/
 docs/capturas/
 Archivo/
 .copia-mapas/
+# Secretos: nunca dentro de la imagen (en el servidor anterior el clon tenía .env y copias .env.respaldo-*)
+.env
+.env.*
+**/.env
+**/.env.*
 despliegue/produccion/.env
+despliegue/produccion/version.txt

@@ -1,0 +1,116 @@
+# SOS Galápagos · © 2026 Universidad San Francisco de Quito (USFQ) · Autor: Julián Maya <jamaya@usfq.edu.ec>
+# Licencia Apache 2.0 (ver LICENSE y NOTICE): puede reutilizarse dando crédito.
+#
+# CI: lo mismo que revisa «deploy», antes de que llegue al servidor. No publica ni despliega nada.
+# Sin secretos: todas las claves de aquí son de mentira.
+# Las pruebas corren DENTRO de la imagen de producción (trae GDAL y las versiones exactas de
+# requisitos-fijos.txt), contra un Postgres 18 + PostGIS como el del servidor.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:                   # labeled/unlabeled: poner la etiqueta «contract» relanza la guarda
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:                      # en un PR, un push nuevo cancela la corrida anterior; en main nunca
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  imagen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_USER: plataforma
+          POSTGRES_PASSWORD: plataforma
+          POSTGRES_DB: plataforma
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U plataforma" --health-interval 5s
+          --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: La imagen construye (sin publicar)
+        run: docker build -f despliegue/Dockerfile --build-arg REF=${GITHUB_SHA::12} -t sosgalapagos:ci .
+
+      - name: Migraciones sin generar
+        run: >-
+          docker run --rm --network host -e DEPURAR=1
+          sosgalapagos:ci python manage.py makemigrations --check --dry-run
+
+      - name: Pruebas (pytest dentro de la imagen, como despliegue/local.sh pruebas)
+        # Como root y con DEPURAR=1, igual que en la Mac: las pruebas escriben fotos en MEDIOS_DIR.
+        run: >-
+          docker run --rm --network host --user 0 -e DEPURAR=1 -e MEDIOS_DIR=/tmp/medios
+          sosgalapagos:ci pytest -q -p no:cacheprovider
+
+      - name: Arranque como en producción (usuario 10001, sin DEPURAR, DATABASE_URL, migrate y /salud/)
+        env:
+          CLAVE: clave-solo-para-ci-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEF
+        run: |
+          set -eu
+          entorno="-e CLAVE_SECRETA=$CLAVE -e ANFITRIONES=sosgalapagos.org
+                   -e DATABASE_URL=postgis://plataforma:plataforma@localhost:5432/plataforma
+                   -e MEDIOS_DIR=/tmp/medios"
+          docker run --rm --network host $entorno sosgalapagos:ci python manage.py migrate --noinput
+          docker run -d --name web --network host $entorno sosgalapagos:ci
+          docker run -d --name comentarios --network host -e PORT=8001 \
+            -e COMENTARIOS_DB=/tmp/comentarios/comentarios.sqlite \
+            sosgalapagos:ci python /app/despliegue/sitio/comentarios/servidor.py
+          for i in $(seq 1 30); do curl -fsS http://localhost:8000/salud/ >/dev/null 2>&1 && break; sleep 2; done
+          cuerpo=$(curl -fsS http://localhost:8000/salud/)
+          echo "/salud/ → $cuerpo"
+          grep -q "\"version\": *\"${GITHUB_SHA::12}\"" <<<"$cuerpo"
+          grep -q '"ok": *true' <<<"$cuerpo"
+          # Como lo pide Caddy: con el dominio y por https detrás del proxy.
+          curl -fsS -o /dev/null -H 'Host: sosgalapagos.org' -H 'X-Forwarded-Proto: https' \
+            http://localhost:8000/riesgos/api/reportes/vivos.geojson
+          curl -fsS -o /dev/null -H 'Host: sosgalapagos.org' -H 'X-Forwarded-Proto: https' http://localhost:8000/
+          curl -fsS -o /dev/null -H 'Host: sosgalapagos.org' \
+            http://localhost:8000/riesgos/estaticos/mapa/mapa.js
+          # Un nombre que no está en ANFITRIONES se rechaza.
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: otro.ejemplo.org' http://localhost:8000/salud/)" = 400
+          for i in $(seq 1 10); do curl -fsS http://localhost:8001/salud >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsS http://localhost:8001/salud
+          curl -fsS 'http://localhost:8001/comentarios?pagina=estudios'
+
+      - name: Registros de la web y de los comentarios
+        if: always()
+        run: docker logs web 2>&1 | tail -50; docker logs comentarios 2>&1 | tail -20 || true
+
+      - name: check --deploy con los ajustes de producción (informativo)
+        run: >-
+          docker run --rm --network host -e CLAVE_SECRETA=clave-solo-para-ci-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEF
+          -e ANFITRIONES=sosgalapagos.org sosgalapagos:ci python manage.py check --deploy || true
+
+  guardas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0          # hace falta el historial para comparar con main
+      - name: gitleaks sobre los commits nuevos
+        env:
+          BASE: ${{ github.base_ref }}
+          ANTES: ${{ github.event.before }}
+        run: |
+          if [ -n "$BASE" ]; then rango="origin/$BASE..HEAD"
+          elif git cat-file -e "$ANTES^{commit}" 2>/dev/null; then rango="$ANTES..HEAD"
+          else rango="HEAD~1..HEAD"; fi
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git /repo --redact --no-banner --log-opts="$rango"
+      - name: Aviso de migración destructiva
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+          ETIQUETAS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: bash .github/scripts/migracion-destructiva.sh

@@ -58,7 +58,7 @@ Plataforma de reportes de riesgo de SOS Galápagos: un mapa único donde la gent
 | Tocar la entrada horaria de los grupos de WhatsApp (descarga, Jev, fotogramas) | `despliegue/ingesta/` (corre en la Mac) y `entradas/ingesta.py` (lo recibe el servidor) |
 | Tocar los puntos | `reportes/reglas.py` (`sumar_puntos`) y `PUNTOS` en los ajustes |
 | Tocar la instalación de la app o los avisos | `estaticos/mapa/app.js`, `reportes/avisos.py` y `plantillas/reportes/sw.js` |
-| Desplegar o actualizar el servidor | `despliegue/servidor.md` y `despliegue/produccion/desplegar.sh` |
+| Desplegar o actualizar el servidor | [`DEPLOY.md`](DEPLOY.md) (servidor estándar, `ssh vps deploy sosgalapagos`). Hasta el corte, el servidor anterior sigue con `despliegue/servidor.md` |
 | Subir un documento oficial (PDF o imagen) y avisar a los teléfonos | `manage.py oficial_agregar … --aviso "qué pasó"` (`reportes/management/commands/oficial_agregar.py`) |
 | Tocar el visor de documentos (adonde llevan los avisos; tiene botón de volver) | `plantillas/reportes/documento.html`, `estaticos/mapa/visor.js` y las vistas `oficial` y `boletin` |
 | Tocar el formulario | `plantillas/reportes/reportar.html` y `estaticos/mapa/reportar.js` |
@@ -67,6 +67,57 @@ Plataforma de reportes de riesgo de SOS Galápagos: un mapa único donde la gent
 | Añadir o cambiar una capa | El repo `sosgalapagos-datos` (`geodatos/`), no este |
 | Cambiar el mapa base | `estaticos/mapa/base.js` |
 | Ver qué falta | [`docs/plan-tecnico.md`](docs/plan-tecnico.md), sección de fases |
+
+## Despliegue
+
+La plataforma corre con Docker Compose detrás de Cloudflare y de un Caddy común, sobre un Postgres
+compartido con otras apps. El procedimiento completo está en [`DEPLOY.md`](DEPLOY.md); léelo antes de tocar
+`despliegue/Dockerfile`, `deploy/`, `requisitos-fijos.txt`, `plataforma/ajustes.py` o `.github/workflows/`.
+
+### Cómo funciona (no lo cambies sin pedirlo)
+
+- Un solo camino a producción: PR → CI en verde → fusión a `main` → `ssh vps deploy sosgalapagos [sha]`.
+  Fusionar y desplegar son dos actos distintos: `main` no es producción (regla dura 1).
+- `deploy` solo acepta commits de `origin/main`. No se despliega desde la Mac ni desde una rama.
+- La imagen no migra al arrancar: las migraciones las aplica `deploy` antes de levantar la versión nueva.
+- La web escucha en el puerto 8000 y responde `GET /salud/` con 200 y `"version": "<sha>"`, sin login.
+- Una sola imagen para `web`, `worker`, `reloj`, `satelite`, `comentarios` y `cli`. Las versiones exactas
+  están en `requisitos-fijos.txt`; `requisitos.txt` solo dice los rangos.
+- Una variable nueva se añade a la vez en `plataforma/ajustes.py` y en `despliegue/produccion/env.ejemplo`
+  (con comentario, sin valor); su valor lo pone Julián en la nota de 1Password.
+- Lo que vive en el servidor (compose, sitio de Caddy) está versionado en el repo `infra`; `deploy/` de
+  este repo es la plantilla. Nada se edita a mano en el servidor.
+
+### Qué puedes hacer
+
+| Acción | El agente solo | Necesita orden explícita de Julián |
+|---|---|---|
+| Código, ramas, PR, pruebas, levantar en local | ✅ | |
+| Fusionar a `main` con la CI en verde | ✅ | |
+| Migraciones aditivas (expand) | ✅ | |
+| Leer `/salud/`, `ssh vps estado sosgalapagos` y sus logs | ✅ | |
+| `deploy` a producción | | ✅ «despliega sosgalapagos» dicho por Julián en la conversación |
+| Migración destructiva (borrar o renombrar) | | ✅ (la CI exige la etiqueta `contract`, que pone Julián) |
+| Crear, leer o rotar secretos; DNS; Cloudflare; repo `infra` | | ✅ |
+| Restaurar sobre producción, borrar bases, volúmenes o carpetas | | ✅ |
+| Cambiar `WHATSAPP_MODO` | | ✅ |
+| `push --force` a `main`, shell de Django o `psql` en producción | ❌ nunca | ❌ |
+
+- **Antes de desplegar**: el sha está en `origin/main` con la CI en verde (`gh run list --commit <sha>`),
+  no hay alerta activa y ninguna otra sesión está desplegando. Después: informa el sha anterior, el nuevo
+  y el resultado. Si algo falla, primero se vuelve atrás (`ssh vps deploy sosgalapagos <sha-anterior>`).
+- **Secretos**: viven en la nota `sosgalapagos prod` de 1Password y en `/srv/secretos/sosgalapagos.env`.
+  Los agentes no los leen: nada de `op read`, `docker inspect`, `printenv`, `exec … env`,
+  `docker compose config` sin `--quiet` ni `cat` de un `.env`. Si ves uno por accidente, dilo y no lo repitas.
+- **Datos reales** no bajan a la Mac ni entran al contexto de un agente. Los logs pueden traer datos de
+  vecinos: se resumen, no se copian.
+
+### Antes de decir «listo para desplegar»
+
+1. `despliegue/local.sh pruebas` (o la CI en verde).
+2. `despliegue/local.sh makemigrations --check --dry-run`.
+3. Escribe en el PR: qué cambia, si hay migraciones (y si son reversibles), variables nuevas y cómo
+   comprobarlo en producción.
 
 ## Árbol de repositorios de SOS Galápagos
 

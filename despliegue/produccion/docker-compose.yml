@@ -17,6 +17,9 @@ x-plataforma: &plataforma
     context: ../..
     dockerfile: despliegue/Dockerfile
   restart: unless-stopped
+  # Servidor anterior: sigue corriendo como root, como siempre (sus volúmenes y /srv/sosgalapagos-clima/datos
+  # son de root). La imagen trae ahora el usuario 10001 para el servidor estándar (ver DEPLOY.md).
+  user: "0:0"
   env_file: .env
   environment:
     - BD_ANFITRION=postgis

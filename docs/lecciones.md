@@ -2,6 +2,12 @@
 
 Registro corto de errores y decisiones, para no repetirlos. Lo más nuevo va arriba. Cada entrada dice qué pasó, por qué importa y qué se hace distinto.
 
+## 2026-12-01 · Mudanza al servidor estándar
+
+- **La imagen se construye con las versiones exactas de producción.** `requisitos.txt` solo tenía rangos (`>=`): construir hoy en el servidor nuevo habría traído otras versiones que las que corren desde el 28-nov. *Qué se hace:* `requisitos-fijos.txt` es el `pip freeze` de la imagen de producción y el `Dockerfile` instala de ahí. Subir una versión es cambiar `requisitos.txt`, construir, probar y volver a congelar.
+- **La imagen ya no corre como root.** En el servidor anterior todo corría como root y los archivos de `/srv/sosgalapagos-clima/datos` y de las fotos son de root. *Qué se hace:* la imagen usa el usuario 10001; en el servidor nuevo esas carpetas pasan a ser de 10001. El compose del servidor anterior lleva `user: "0:0"` para que un despliegue allí antes del corte no cambie nada.
+- **Las migraciones dejan de correr al arrancar.** Con cuatro servicios usando la misma imagen, el `migrate` del arranque de la web era el único paso que tocaba el esquema y lo hacía sin respaldo previo. *Qué se hace:* en el servidor nuevo las aplica `deploy`, después del respaldo `pre-deploy`.
+
 ## 2026-11-21 · Puesta en producción
 
 - **`/riesgos/` abre en calles (indicación de Julián).** Antes abría en satélite. *Qué se hace:* `MAPA_BASE_INICIAL = "calles"`. Quien ya eligió otra base la conserva, porque el mapa recuerda la elección de cada persona. De paso se corrigió que con calles o topográfico los nombres salían dos veces (los de la imagen y los del mapa propio encima).

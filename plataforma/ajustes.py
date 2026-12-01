@@ -7,6 +7,7 @@ Los umbrales de las reglas de vida están al final y son preliminares.
 """
 import os
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 RAIZ = Path(__file__).resolve().parent.parent
 
@@ -22,7 +23,14 @@ if not SECRET_KEY:
 
 # En desarrollo se acepta cualquier nombre, para abrir el mapa desde un teléfono de la misma red.
 ALLOWED_HOSTS = ["*"] if DEBUG else entorno("ANFITRIONES", "localhost,127.0.0.1").split(",")
+# El healthcheck del contenedor pregunta por http://localhost:8000/salud/ desde dentro: esos nombres
+# van siempre (ver docs/lecciones.md, «El primer despliegue marcó fallo con todo arriba»).
+for _local in ("localhost", "127.0.0.1"):
+    if "*" not in ALLOWED_HOSTS and _local not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_local)
 CSRF_TRUSTED_ORIGINS = [o for o in entorno("ORIGENES_CONFIABLES", "").split(",") if o]
+# /salud/ no se redirige nunca a https (lo piden el healthcheck y el despliegue por http interno).
+SECURE_REDIRECT_EXEMPT = [r"^salud/$"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -70,16 +78,31 @@ TEMPLATES = [
     },
 ]
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.contrib.gis.db.backends.postgis",
-        "NAME": entorno("BD_NOMBRE", "plataforma"),
-        "USER": entorno("BD_USUARIO", "plataforma"),
-        "PASSWORD": entorno("BD_CLAVE", "plataforma"),
-        "HOST": entorno("BD_ANFITRION", "localhost"),
-        "PORT": entorno("BD_PUERTO", "5432"),
+def _base_de_datos():
+    """La base: DATABASE_URL si existe (servidor estándar: postgis://usuario:clave@postgres/base);
+    si no, las variables BD_* de siempre (la Mac y el servidor anterior)."""
+    url = entorno("DATABASE_URL", "")
+    if not url:
+        return {
+            "NAME": entorno("BD_NOMBRE", "plataforma"),
+            "USER": entorno("BD_USUARIO", "plataforma"),
+            "PASSWORD": entorno("BD_CLAVE", "plataforma"),
+            "HOST": entorno("BD_ANFITRION", "localhost"),
+            "PORT": entorno("BD_PUERTO", "5432"),
+        }
+    u = urlsplit(url)
+    if u.scheme not in ("postgres", "postgresql", "postgis"):
+        raise RuntimeError("DATABASE_URL debe empezar por postgres:// o postgis://")
+    return {
+        "NAME": unquote(u.path.lstrip("/")),
+        "USER": unquote(u.username or ""),
+        "PASSWORD": unquote(u.password or ""),
+        "HOST": u.hostname or "localhost",
+        "PORT": str(u.port or 5432),
     }
-}
+
+
+DATABASES = {"default": {"ENGINE": "django.contrib.gis.db.backends.postgis", **_base_de_datos()}}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Tareas en segundo plano: en la base de datos, sin Redis ni Celery.
@@ -106,6 +129,15 @@ X_FRAME_OPTIONS = "SAMEORIGIN"  # igual que la cabecera que ya pone Caddy
 # Django por defecto no envía el origen a otros dominios; aquí se envía solo el dominio, nunca la ruta.
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Registro: avisos y errores a la salida del contenedor (docker logs / journald). Sin esto, con
+# DEPURAR apagado, Django no escribe en ningún sitio la traza de un error 500.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"consola": {"class": "logging.StreamHandler", "level": entorno("REGISTRO_NIVEL", "WARNING")}},
+    "root": {"handlers": ["consola"], "level": entorno("REGISTRO_NIVEL", "WARNING")},
+}
 
 # ── Portada (sosgalapagos.org/) ───────────────────────────────────────────────
 # Informes y mapas en PDF de la portada: los publica sosgalapagos-datos (servidores/publicar.sh descargas)

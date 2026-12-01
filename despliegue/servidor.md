@@ -1,5 +1,7 @@
 # Despliegue en el servidor
 
+> **Servidor anterior.** Esto describe el servidor 152.44.45.89. La plataforma se muda al servidor estándar: allí se despliega con [`DEPLOY.md`](../DEPLOY.md) (`ssh vps deploy sosgalapagos`), sin `desplegar.sh` ni `migrate` al arrancar. Hasta el corte, lo de aquí sigue valiendo.
+
 El mapa de riesgos corre en el mismo servidor que el sitio (152.44.45.89), detrás del mismo Caddy, en `https://sosgalapagos.org/riesgos/`.
 
 **Solo añade.** Es un proyecto de Compose aparte del sitio y no reinicia nada de lo que ya corre. `/mapas`, `/clima` y la portada no se tocan.
