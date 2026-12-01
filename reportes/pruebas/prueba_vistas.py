@@ -332,7 +332,10 @@ def prueba_el_dano_en_infraestructura_dura_dias(client):
 def prueba_el_formulario_explica_la_ubicacion(client):
     pagina = client.get("/riesgos/reportar/").content.decode()
     assert "pedirGps(true)" in pagina and "gps-aviso" in pagina
-    assert "Tu nombre o apodo" in pagina and "Teléfono de contacto del lugar" in pagina
+    assert "¿Cómo quieres aparecer en la tabla de vecinos?" in pagina and "Teléfono de contacto del lugar" in pagina
+    # Cada campo con su etiqueta, y el apodo avisa de que es público.
+    assert '<label class="campo-titulo" for="campo-apodo">' in pagina and 'id="campo-apodo"' in pagina
+    assert "no pongas tu nombre completo ni una dirección" in pagina and 'for="campo-nota"' in pagina
 
 
 def prueba_suscribirse_y_darse_de_baja_de_los_avisos(client, monkeypatch):
@@ -516,6 +519,11 @@ DESTINOS_MENU = [
     ("Ayúdanos a ubicar", "/riesgos/ubicar/"), ("Vecinos que más avisan", "/riesgos/puntos/"), ("Descargar capas", "/riesgos/descargas/"),
     ("Privacidad", "/privacidad"),
 ]
+
+
+def prueba_la_tabla_de_puntos_se_llama_vecinos_que_mas_avisan(client):
+    html = client.get("/riesgos/puntos/").content.decode()
+    assert '<h1 class="form-titulo">Vecinos que más avisan</h1>' in html and "Top contributors" not in html
 
 
 def prueba_el_menu_no_lleva_admin_ni_lluvia_y_viento(client):

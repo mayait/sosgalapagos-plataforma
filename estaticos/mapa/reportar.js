@@ -210,16 +210,16 @@
         const r = await SOS.enviarReporte(campos, LIMITE_ENVIO_MS);
         const datos = await r.json().catch(() => ({}));
         if (!r.ok) { this.error = datos.error || 'No se pudo enviar. Intenta otra vez.'; return; }
-        this.tituloFinal = datos.duplicado ? 'Ya estaba reportado' : 'Reporte enviado';
+        this.tituloFinal = datos.duplicado ? 'Ya estaba avisado' : 'Gracias';
         this.textoFinal = datos.duplicado
-          ? 'Alguien ya había avisado de esto aquí mismo. Tu aviso confirma que sigue ahí y renueva el plazo.'
-          : 'Ya aparece en el mapa como «por verificar». Se retira solo cuando pase su plazo, pero queda guardado para saber hasta dónde llegó el agua y mejorar los modelos.';
+          ? 'Alguien ya había avisado de esto aquí mismo. Tu aviso confirma que sigue ahí y le da más tiempo en el mapa.'
+          : 'Tu aviso ya está en el mapa y lo ven tus vecinos. Se retira solo con el tiempo si nadie lo confirma.';
         if (this.clase !== 'riesgo' && !datos.duplicado) this.textoFinal = 'Gracias. Ya aparece en el mapa.';
         if (this.clase === 'observa' && !datos.duplicado) this.textoFinal = 'Gracias. Con lo que viste se corrige el mapa de riesgo. Ya aparece en el mapa.';
         this.enlaceFinal = '/riesgos/?r=' + datos.id;
         this.puntos = datos.puntos || 0;
         this.textoPuntos = `Ganaste ${this.puntos} puntos${datos.nombre ? ', ' + datos.nombre : ''}. Llevas ${datos.total || this.puntos}.`
-          + (datos.nombre ? '' : ' La próxima vez pon tu nombre o apodo para aparecer en la tabla.');
+          + (datos.nombre ? '' : ' La próxima vez pon un apodo para aparecer en la tabla.');
         this.paso = 5;
       } catch (e) {
         // Sin señal, o con tan poca que no respondió a tiempo: queda guardado en el teléfono con la
