@@ -14,7 +14,9 @@ metadatos y los números largos del texto se ocultan.
    duplicados incluidos). Si la foto pide revisión, el punto sale sin foto y la foto queda
    para coordinación.
 2. Sin ubicación segura: va a «Ayúdanos a ubicar» (reportes.PorUbicar), o a revisión si la
-   foto lo pide.
+   foto lo pide. Solo si revela un riesgo o mejora el mapa (reglas.vale_ubicar): una foto que
+   muestra la emergencia o un texto sin foto muy relevante. Lo demás se guarda sin pedirlo al
+   público («guardada»), aunque la Mac lo mande.
 
 Cada elemento lleva un `id_origen` (un resumen que da la Mac): si llega dos veces, la segunda
 no hace nada.
@@ -139,6 +141,11 @@ def recibir(datos, archivo=None, ahora=None):
     if not punto:
         zona = lugar.de_zona(texto) if texto else None
         item.pista = zona[0] if zona else None
+        if item.estado in (EstadoUbicar.PENDIENTE, EstadoUbicar.REVISION):
+            vale, porque = reglas.vale_ubicar(texto=texto, tiene_foto=bool(foto), clasificacion=clasificacion, pista=item.pista)
+            if not vale:
+                item.clasificacion = {**clasificacion, "guardada": True, "estado_anterior": item.estado}
+                item.estado, item.motivo_revision = EstadoUbicar.DESCARTADO, porque
         item.save()
         return {"ya": False, "destino": _destino(item), "id": item.id_publico}
 
@@ -160,7 +167,7 @@ def _destino(item):
     if item.estado == EstadoUbicar.REVISION:
         return "revision"
     if item.estado == EstadoUbicar.DESCARTADO:
-        return "repetida"
+        return "guardada" if (item.clasificacion or {}).get("guardada") else "repetida"
     return "mapa" if item.reporte_id else "ubicar"
 
 

@@ -305,6 +305,8 @@ class EstadoUbicar(models.TextChoices):
     # un texto con nombres, o el clasificador no pudo revisar la foto.
     REVISION = "revision", "En revisión de coordinación"
     UBICADO = "ubicado", "Ubicada: ya es un reporte"
+    # También lo que no revela un riesgo ni mejora el mapa (reglas.guardar_sin_ubicar): se guarda, no se
+    # pide al público que lo ubique, y se devuelve a la cola desde el admin (reglas.devolver_a_la_cola).
     DESCARTADO = "descartado", "Descartada"
 
 

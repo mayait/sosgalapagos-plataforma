@@ -141,7 +141,7 @@ class PorUbicarAdmin(admin.ModelAdmin):
     readonly_fields = ("id_publico", "miniatura_grande", "ver", "visto_en", "es_video", "huella_foto", "id_origen", "clasificacion", "reporte", "creado_en")
     fields = ("id_publico", "miniatura_grande", "ver", "estado", "motivo_revision", "texto", "tipo", "pista", "visto_en", "es_video", "reporte", "clasificacion", "id_origen", "creado_en")
     inlines = [UbicacionEnLinea]
-    actions = ["aprobar", "descartar"]
+    actions = ["aprobar", "guardar", "devolver", "descartar"]
 
     def has_delete_permission(self, request, obj=None):
         return False  # nunca se borra: se descarta
@@ -173,6 +173,16 @@ class PorUbicarAdmin(admin.ModelAdmin):
     def aprobar(self, request, queryset):
         for item in queryset.filter(estado=EstadoUbicar.REVISION):
             reglas.aprobar_por_ubicar(item)
+
+    @admin.action(description="Guardar sin pedir ubicar (no revela riesgo ni mejora el mapa)")
+    def guardar(self, request, queryset):
+        for item in queryset:
+            reglas.guardar_sin_ubicar(item, "retirada por coordinación")
+
+    @admin.action(description="Devolver a la cola (deshace «guardar»)")
+    def devolver(self, request, queryset):
+        for item in queryset:
+            reglas.devolver_a_la_cola(item)
 
     @admin.action(description="Descartar (no se pide ubicar)")
     def descartar(self, request, queryset):

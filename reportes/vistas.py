@@ -599,6 +599,14 @@ def push_suscribir(request):
 
 
 # ── «Ayúdanos a ubicar» ──────────────────────────────────────────────────────
+def _cuenta_por_ubicar():
+    """Cuántos esperan su lugar, separando las fotos de los avisos sin foto: no todo es una foto."""
+    publicos = PorUbicar.objects.publicos()
+    total = publicos.count()
+    fotos = publicos.exclude(foto="").exclude(foto__isnull=True).count()
+    return {"total": total, "total_fotos": fotos, "total_textos": total - fotos}
+
+
 @require_GET
 def ubicar_lista(request):
     """Fotos que llegaron sin lugar: cualquiera ayuda a ponerlas en el mapa. Solo foto, hora y texto limpio."""
@@ -608,7 +616,7 @@ def ubicar_lista(request):
     for p in pendientes:
         p.ya_la_ubique = p.pk in mias
     return render(request, "reportes/ubicar_lista.html", {
-        "pendientes": pendientes, "total": PorUbicar.objects.publicos().count(), "tabla": reglas.tabla_de_ubicadores(),
+        "pendientes": pendientes, **_cuenta_por_ubicar(), "tabla": reglas.tabla_de_ubicadores(),
         "yo": reglas.colaborador_de(huella), "valores": settings.PUNTOS, "coincidencias": settings.UBICAR_COINCIDENCIAS,
         "metros": settings.UBICAR_METROS,
     })

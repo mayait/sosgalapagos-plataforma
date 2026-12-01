@@ -10,7 +10,9 @@
    confirmación «sigue ahí» del existente. Uno visto hace más de su plazo, no: entra
    propio y ya vencido (solo a la línea del tiempo).
 5. Un reporte cerrado nunca se borra: queda en el archivo.
-6. «Ayúdanos a ubicar»: una foto sin lugar pasa al mapa cuando dos personas distintas la
+6. «Ayúdanos a ubicar» solo pide ubicar lo que revela un riesgo o mejora el mapa (vale_ubicar):
+   una foto que muestra la emergencia, o un texto sin foto muy relevante. Lo demás se guarda.
+7. «Ayúdanos a ubicar»: una foto sin lugar pasa al mapa cuando dos personas distintas la
    ubican a menos de 100 m entre sí (en el punto medio de las que coinciden), o en cuanto
    la ubica alguien de coordinación. Ver proponer_ubicacion.
 
@@ -110,6 +112,88 @@ NUMERO_PERSONAL = re.compile(r"\+?\d(?:[\s.\-]?\d){6,}")
 def ocultar_numeros(texto):
     """Lo que la gente escribe se publica al instante; los teléfonos y cédulas no."""
     return NUMERO_PERSONAL.sub("[número oculto]", texto or "")
+
+
+# ── Qué vale la pena pedir ubicar ────────────────────────────────────────────
+# Decisión de Julián (1-dic-2026): «Solo ayúdanos a ubicar cosas con foto, o muy relevantes».
+# Un texto sin foto entra solo si nombra un riesgo concreto y un lugar que se puede ubicar.
+# Ante la duda, no entra: se guarda sin pedirlo al público (descartada, con «guardada» en la clasificación).
+RIESGO = re.compile(
+    r"inund|anega|desbord|encanad|(?<![a-z])canada|quebrada|correntad|crecid|torrent|"
+    r"derrumb|desliz|deslave|socav|hundi|grieta|colaps|se cayo|caid[oa]s?(?![a-z])|"
+    r"(?<![a-z])danad|(?<![a-z])danos?(?![a-z])|destrui|destroz|se llevo|arrastr|"
+    r"via (cerrada|cortada|bloqueada)|cortad[oa]|bloquead|no se puede pasar|no hay paso|intransitable|"
+    r"cable|poste|agua (en|hasta|por|llega|entra|sube|corre|baja)|lodo|"
+    r"alcantarill|desague|cuneta|socavon|evacu|refugio|acopio"
+)
+# Un lugar que se puede buscar en el mapa (además de un barrio del diccionario, que da la pista).
+LUGAR = re.compile(
+    r"(?<![a-z])(calle|av\.?|avenida|sector|barrio|esquina|frente a|junto a|cerca de|al lado de|detras de|"
+    r"via a|camino a|puente|escuela|colegio|parque|muelle|mercado|terminal|iglesia|cancha|hospital|"
+    r"encanada (de|del)|quebrada (de|del)|cascada|entrada (de|a|al))(?![a-z])"
+)
+# Lo que dice que ya pasó o que está bien no se pide ubicar, aunque nombre una quebrada.
+CALMA = re.compile(r"tranquil|cero nervio|no se (ponga|pongan|preocupe)|ya (bajo|paso|no hay|esta desviad)|todo bien|\?")
+MUESTRA_MINIMA = 0.5   # la foto muestra la emergencia (pregunta «muestra» de la ingesta), PRELIMINAR
+RIESGO_MINIMO = 0.6    # el texto sin foto es muy relevante (pregunta «riesgo» de la ingesta), PRELIMINAR
+
+
+def _sin_tildes(texto):
+    import unicodedata
+
+    return "".join(c for c in unicodedata.normalize("NFD", (texto or "").lower()) if unicodedata.category(c) != "Mn")
+
+
+def revela_riesgo(texto):
+    """Un texto que nombra un riesgo concreto (agua, quebrada, derrumbe, vía cortada, daño…) y no dice que ya pasó."""
+    t = _sin_tildes(texto)
+    return bool(RIESGO.search(t)) and not CALMA.search(t)
+
+
+def vale_ubicar(*, texto, tiene_foto, clasificacion=None, pista=None):
+    """(vale, motivo): si se le pide al público que lo ubique.
+
+    - Con foto: solo si la foto muestra la emergencia (o si no se pudo revisar: entonces va a revisión).
+    - Sin foto: solo si el texto es muy relevante: nombra un riesgo concreto y un lugar que se puede
+      ubicar (un barrio conocido o una calle, un puente, una escuela…). Si el clasificador dio la
+      probabilidad de riesgo, además tiene que pasar RIESGO_MINIMO.
+    """
+    clasificacion = clasificacion or {}
+    if tiene_foto:
+        muestra = clasificacion.get("muestra")
+        if isinstance(muestra, (int, float)) and muestra < MUESTRA_MINIMA:
+            return False, "la foto no muestra un riesgo"
+        return True, ""
+    t = _sin_tildes(texto)
+    if len(t) < 15 or not revela_riesgo(t):
+        return False, "solo texto, sin un riesgo concreto"
+    if not (pista or LUGAR.search(t)):
+        return False, "solo texto, sin un lugar que se pueda ubicar"
+    riesgo = clasificacion.get("riesgo")
+    if isinstance(riesgo, (int, float)) and riesgo < RIESGO_MINIMO:
+        return False, "solo texto, poco relevante según el clasificador"
+    return True, ""
+
+
+def guardar_sin_ubicar(item, motivo):
+    """Saca un elemento de la cola pública sin borrar nada; devolver_a_la_cola lo deshace."""
+    if item.estado not in (EstadoUbicar.PENDIENTE, EstadoUbicar.REVISION):
+        return False
+    item.clasificacion = {**(item.clasificacion or {}), "guardada": True, "estado_anterior": item.estado}
+    item.estado, item.motivo_revision = EstadoUbicar.DESCARTADO, (motivo or "no revela riesgo ni mejora el mapa")[:200]
+    item.save(update_fields=["estado", "motivo_revision", "clasificacion"])
+    return True
+
+
+def devolver_a_la_cola(item):
+    """Deshace guardar_sin_ubicar: vuelve al estado que tenía (pendiente o en revisión)."""
+    clasificacion = dict(item.clasificacion or {})
+    if item.estado != EstadoUbicar.DESCARTADO or not clasificacion.pop("guardada", False):
+        return False  # una foto repetida o descartada a mano no se devuelve por aquí
+    anterior = clasificacion.pop("estado_anterior", None) or EstadoUbicar.PENDIENTE
+    item.estado, item.motivo_revision, item.clasificacion = anterior, "", clasificacion
+    item.save(update_fields=["estado", "motivo_revision", "clasificacion"])
+    return True
 
 
 @transaction.atomic
