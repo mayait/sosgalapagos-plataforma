@@ -104,8 +104,8 @@
         if (m > 150) return { titulo: `Ubicación poco precisa (±${m} m).`, pasos: ['Tu teléfono no sabe bien dónde estás. Sal a cielo abierto y vuelve a tocar el botón, o mueve el mapa hasta que el pin quede en el lugar.'] };
         return { titulo: `Ubicación tomada (±${Math.max(m, 1)} m).`, pasos: ['¿El pin está donde ocurre? Si estás lejos del lugar, mueve el mapa hasta él.'] };
       }
-      if (this.gps === 'inseguro') return { titulo: 'Esta página no puede pedir tu ubicación.', pasos: ['Ábrela en sosgalapagos.org/riesgos o mueve el mapa hasta el lugar.'] };
-      if (this.gps === 'sin_soporte') return { titulo: 'Este navegador no da la ubicación.', pasos: ['Mueve el mapa hasta que el pin quede en el lugar.'] };
+      if (this.gps === 'inseguro') return { titulo: 'Esta página no puede pedir tu ubicación.', pasos: ['Ábrela en sosgalapagos.org/riesgos, o mueve el mapa hasta que el pin quede en el lugar.'] };
+      if (this.gps === 'sin_soporte') return { titulo: 'Este navegador no puede dar tu ubicación.', pasos: ['Mueve el mapa hasta que el pin quede en el lugar.'] };
       if (this.gps === 'denegado') {
         return {
           titulo: 'No tenemos permiso para ver tu ubicación.',
@@ -207,11 +207,11 @@
       try {
         const r = await SOS.enviarReporte(campos);
         const datos = await r.json().catch(() => ({}));
-        if (!r.ok) { this.error = datos.error || 'No se pudo enviar. Intenta otra vez.'; return; }
+        if (!r.ok) { this.error = datos.error || 'No se pudo enviar. No perdiste nada: toca «Enviar reporte» otra vez.'; return; }
         this.tituloFinal = datos.duplicado ? 'Ya estaba reportado' : 'Reporte enviado';
         this.textoFinal = datos.duplicado
           ? 'Alguien ya había avisado de esto aquí mismo. Tu aviso confirma que sigue ahí y renueva el plazo.'
-          : 'Ya aparece en el mapa como «por verificar». Se retira solo cuando pase su plazo, pero queda guardado para saber hasta dónde llegó el agua y mejorar los modelos.';
+          : 'Gracias por avisar. Ya está en el mapa como «por verificar», para que tus vecinos lo vean. Se retira solo cuando pase su plazo, pero queda guardado para saber hasta dónde llegó el agua y mejorar los modelos.';
         if (this.clase !== 'riesgo' && !datos.duplicado) this.textoFinal = 'Gracias. Ya aparece en el mapa.';
         if (this.clase === 'observa' && !datos.duplicado) this.textoFinal = 'Gracias. Con lo que viste se corrige el mapa de riesgo. Ya aparece en el mapa.';
         this.enlaceFinal = '/riesgos/?r=' + datos.id;
@@ -223,7 +223,7 @@
         // Sin señal: queda guardado en el teléfono con la hora en que se vio.
         await SOS.cola.guardar(campos);
         this.tituloFinal = 'Guardado en tu teléfono';
-        this.textoFinal = 'No hay señal. El reporte se enviará solo cuando vuelva la conexión, con la hora de ahora.';
+        this.textoFinal = 'Ahora no hay señal. El reporte se envía solo cuando vuelva la conexión, con la hora en que lo viste.';
         this.paso = 5;
       } finally { this.enviando = false; }
     },

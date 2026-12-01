@@ -15,7 +15,9 @@ from django.shortcuts import render
 from django.templatetags.static import static
 from django.utils import timezone
 from django.views.decorators.cache import cache_control
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_safe
+
+from reportes.models import PorUbicar
 
 from . import ahora as lectura_ahora
 from . import contenido, informes
@@ -75,8 +77,39 @@ def advertencia_vigente(ahora=None):
     return None
 
 
+# Cuánto vale en la portada un boletín sin fecha de fin: lo mismo que en /clima/ (clima.oficiales.vigentes).
+DIAS_SIN_FIN = {"erfen": 16}
+DIAS_SIN_FIN_OTROS = 5
+
+
+def _tipo_boletin(d):
+    """El tipo de Boletin (oleaje, erfen, sitrep…) de un documento de ultimos_oficiales, o "" si lo cargó coordinación."""
+    from reportes.cronica import EN_PORTADA
+
+    return next((tipo for inst, tipo, _n, que_es in EN_PORTADA if tipo and inst == d["institucion"] and que_es == d["que_es"]), "")
+
+
+def _al_dia(d, ahora):
+    """¿Sigue al día este documento? El que tiene fin, hasta su fin; el que no, unos días desde su fecha.
+
+    Los informes y comunicados de coordinación (GAD, COE, Consejo de Gobierno) no vencen: se
+    quedan hasta que llega el siguiente. Los boletines (INOCAR, SNGR) siguen la regla de /clima/.
+    """
+    tipo = _tipo_boletin(d)
+    if not tipo:
+        return True
+    if d.get("vigente_hasta"):
+        return d["vigente_hasta"] >= ahora
+    return bool(d["fecha"]) and d["fecha"] >= ahora - timedelta(days=DIAS_SIN_FIN.get(tipo, DIAS_SIN_FIN_OTROS))
+
+
 def boletines(ahora):
-    """Lo último de cada institución (reportes.cronica.ultimos_oficiales), sin repetir la advertencia del INAMHI."""
+    """Lo último de cada institución (reportes.cronica.ultimos_oficiales) que sigue al día, sin repetir la advertencia del INAMHI.
+
+    Fuera: el boletín cuyo periodo ya terminó (el de oleaje del 27 al 30 de noviembre no sale el 1 de
+    diciembre) y el que el lector no pudo leer (sin resumen): una tarjeta sin una frase no le dice nada
+    al vecino y el enlace suele estar roto. Todos siguen en la línea del tiempo («Todos los boletines»).
+    """
     from reportes.cronica import ultimos_oficiales
 
     oficiales = ultimos_oficiales(ahora)
@@ -85,12 +118,16 @@ def boletines(ahora):
         if d["institucion"] == "inamhi":
             inamhi = inamhi or d
             continue
-        tarjetas.append({"nombre": d["nombre"], "que_es": d["que_es"], "titulo": d["titulo"], "frase": una_frase(d["resumen"]),
-                         "fecha": fecha_corta(d["fecha"]) if d["fecha"] else "", "enlace": _enlace(d["enlace"])})
+        leido_por_modelo = bool(_tipo_boletin(d))
+        if not _al_dia(d, ahora) or (leido_por_modelo and not (d["resumen"] or "").strip()):
+            continue
+        # Del boletín, qué es («Boletín de oleaje»): su título lo arma el lector y suele ser un código.
+        tarjetas.append({"nombre": d["nombre"], "que_es": d["que_es"], "titulo": d["que_es"] if leido_por_modelo else d["titulo"],
+                         "frase": una_frase(d["resumen"]), "fecha": fecha_corta(d["fecha"]) if d["fecha"] else "", "enlace": _enlace(d["enlace"])})
     return {"tarjetas": tarjetas, "inamhi_enlace": _enlace(inamhi["enlace"]) if inamhi else "", "todos": oficiales["todos"]}
 
 
-@require_GET
+@require_safe
 def portada(request):
     ahora = timezone.now()
     lista = informes.leer()
@@ -107,6 +144,10 @@ def portada(request):
         "boletines": boletines(ahora),
         "situacion": situacion,
         "situacion_fecha": hora_galapagos(max(s.actualizado for s in situacion)) if situacion else "",
+        # Si coordinación dice hoy algo de refugios, se lee ahí; si no, la portada no promete refugios abiertos.
+        "refugio_hoy": any("refugio" in f"{s.tema} {s.texto}".lower() for s in situacion),
+        "por_ubicar": PorUbicar.objects.publicos().count(),
+        "correo": settings.PRIVACIDAD_CORREO,
         "con_donar": [o for o in aliadas if o.donar],
         "otras": [o for o in aliadas if not o.donar],
         "mascotas": [o for o in organizaciones if o.categoria == Categoria.MASCOTAS],
@@ -117,7 +158,7 @@ def portada(request):
         "cont": contenido,
         "compartir": {
             "titulo": "SOS Galápagos · Lluvias de El Niño en Galápagos",
-            "descripcion": "La lluvia de las próximas 24 horas, los boletines oficiales, el mapa de riesgos y cómo pedir o dar ayuda. Emergencias: 911.",
+            "descripcion": "Qué pasa ahora en Galápagos con las lluvias: cómo está tu zona, cómo reportar y cómo pedir o dar ayuda. Emergencias: 911.",
             "imagen": request.build_absolute_uri(static("app/icono-512.png")),
             "url": request.build_absolute_uri("/"),
             "con_foto": False,
@@ -128,7 +169,7 @@ def portada(request):
     return respuesta
 
 
-@require_GET
+@require_safe
 def privacidad(request):
     """Una sola política para todo el sitio: portada, mapa de riesgos, WhatsApp, avisos, clima y la app."""
     return render(request, "portada/privacidad.html", {"correo": settings.PRIVACIDAD_CORREO, "actualizada": settings.PRIVACIDAD_ACTUALIZADA})
@@ -155,7 +196,7 @@ def robots(request):
 @cache_control(max_age=3600)
 def sitemap(request):
     sitio = request.build_absolute_uri("/").rstrip("/")
-    rutas = ["/", "/riesgos/", "/riesgos/informe/", "/clima/", "/riesgos/mapa-del-tiempo/", "/riesgos/descargas/", "/privacidad"]
+    rutas = ["/", "/riesgos/", "/riesgos/informe/", "/clima/", "/riesgos/descargas/", "/privacidad"]
     urls = "".join(f"<url><loc>{sitio}{r}</loc></url>" for r in rutas)
     return HttpResponse(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
                         content_type="application/xml")

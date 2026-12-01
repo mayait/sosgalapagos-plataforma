@@ -2,8 +2,8 @@
 # Licencia Apache 2.0 (ver LICENSE y NOTICE): puede reutilizarse dando crédito.
 """«Lluvia medida ahora» en la portada: el nivel de cada zona, leído en el servidor.
 
-Desde el 25-nov-2026 la portada abre con la animación de la lluvia de las próximas 24 horas y de
-lo medido muestra solo el nivel de cada zona, con enlace a su detalle en /clima/. `filas()` sigue
+De lo medido, la portada muestra solo el nivel de cada zona, con palabra y color, y enlace a su
+detalle en /clima/. La animación de la lluvia de las próximas horas se mudó a /clima/ el 1-dic-2026. `filas()` sigue
 armando también las cifras («7 mm en la última hora») y la línea de causa: no se pintan en la
 portada, pero quedan listas y probadas por si vuelven.
 
@@ -14,7 +14,8 @@ solo cómo se dice:
 - la hora es la del dato (la última medición de la zona), nunca la de la página;
 - con más de 30 min, la fila va en gris y dice «hace X»;
 - con más de 3 h, se quitan las cifras: «Las estaciones no han enviado datos desde las HH:MM»;
-- una zona sin estaciones o callada dice «sin estaciones» o «sin datos», nunca «0 mm» ni «bajo»;
+- una zona sin estaciones o callada dice «sin estaciones» o «sin datos», nunca «0 mm» ni «bajo»
+  (en la portada, la de sin estaciones lo dice entero y manda al pronóstico);
 - si el nivel es alto o muy alto y casi no llueve ahora, una línea dice por qué sigue así,
   con la ventana que de verdad supera el umbral (por ejemplo, la lluvia de 3 días).
 
@@ -120,7 +121,7 @@ def filas(estado, generado, ultimas, ahora, regla=None, umbrales_de=None):
         estaciones = z["_regla"].get("estaciones")
         if not estaciones:
             fila.update(estado="sin-estaciones", nivel="sin estaciones",
-                        texto="No hay pluviómetros en vivo.")
+                        texto="Aquí no hay estaciones que midan la lluvia.")
             salida.append(fila)
             continue
         ultima = ultimas.get(zid)
