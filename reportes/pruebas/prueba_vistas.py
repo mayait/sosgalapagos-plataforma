@@ -362,7 +362,7 @@ def prueba_sin_llaves_no_se_ofrecen_avisos_y_no_se_envia_nada(client, settings):
 
 def prueba_el_mapa_ofrece_la_app_y_los_puntos(client):
     html = client.get("/riesgos/").content.decode()
-    assert "data-sos-app" in html and 'src="/riesgos/app/"' in html and ">Top contributors</a>" in html and 'href="/clima/"' in html
+    assert "data-sos-app" in html and 'src="/riesgos/app/"' in html and ">Vecinos que más avisan</a>" in html and 'href="/clima/"' in html
     sw = client.get("/riesgos/sw.js").content.decode()
     assert "addEventListener('push'" in sw and "notificationclick" in sw
 
@@ -401,11 +401,19 @@ def prueba_suscribirse_desde_la_portada_manda_un_aviso_de_prueba(client, monkeyp
     assert enviados == [SuscripcionPush.objects.get().pk]
 
 
-def prueba_el_mapa_del_tiempo_es_propio_y_dice_que_es_modelo(client):
-    pagina = client.get("/riesgos/mapa-del-tiempo/").content.decode()
+def prueba_el_mapa_del_tiempo_ahora_vive_en_clima(client):
+    # «Lluvia y viento» pasó a /clima/ (1-dic-2026): la ruta vieja redirige, sin romper enlaces guardados.
+    r = client.get("/riesgos/mapa-del-tiempo/")
+    assert r.status_code == 302 and r["Location"] == "/clima/#cLluviaMapa"
+
+
+def prueba_la_vista_vieja_del_mapa_del_tiempo_se_conserva(rf):
+    # La vista y su plantilla se quedan en el repo por si hay que volver atrás.
+    from reportes import vistas
+
+    pagina = vistas.tiempo(rf.get("/x/")).content.decode()
     assert "lluvia-mapa.js" in pagina and "/riesgos/api/clima/lluvia-mapa.json" in pagina
     assert "windy" not in pagina.lower()
-    assert "no una medición ni un pronóstico oficial" in pagina
 
 
 def prueba_los_datos_del_mapa_de_lluvia_los_sirve_la_plataforma(client, settings, tmp_path):
@@ -503,10 +511,18 @@ def prueba_un_enlace_compartido_trae_titulo_y_boton(client):
 
 # ── Menú del sitio ───────────────────────────────────────────────────────────
 DESTINOS_MENU = [
-    ("Inicio", "/"), ("Mapa de riesgos", "/riesgos/"), ("Línea del tiempo", "/riesgos/informe/"), ("Clima", "/clima/"),
-    ("Lluvia y viento", "/riesgos/mapa-del-tiempo/"), ("Descargar capas", "/riesgos/descargas/"), ("Top contributors", "/riesgos/puntos/"),
-    ("Privacidad", "/privacidad"), ("Admin", "/riesgos/admin/"),
+    ("Inicio", "/"), ("Mapa de riesgos", "/riesgos/"), ("Clima", "/clima/"), ("Línea del tiempo", "/riesgos/informe/"),
+    ("Reportar", "/riesgos/reportar/"), ("Necesito ayuda", "/#ayuda"), ("Quiero ayudar", "/#quieres-ayudar"),
+    ("Ayúdanos a ubicar", "/riesgos/ubicar/"), ("Vecinos que más avisan", "/riesgos/puntos/"), ("Descargar capas", "/riesgos/descargas/"),
+    ("Privacidad", "/privacidad"),
 ]
+
+
+def prueba_el_menu_no_lleva_admin_ni_lluvia_y_viento(client):
+    menu = _menu(client.get("/riesgos/informe/").content.decode())
+    assert "/riesgos/admin/" not in menu and "/riesgos/mapa-del-tiempo/" not in menu and "Top contributors" not in menu
+    manifiesto = client.get("/riesgos/app.webmanifest").json()
+    assert "/riesgos/mapa-del-tiempo/" not in {a["url"] for a in manifiesto["shortcuts"]}
 
 
 def _menu(html):
@@ -514,8 +530,8 @@ def _menu(html):
     return html[inicio:html.index("</nav>", inicio)]
 
 
-@pytest.mark.parametrize("ruta", ["/riesgos/", "/riesgos/informe/", "/riesgos/mapa-del-tiempo/", "/riesgos/descargas/", "/riesgos/puntos/"])
-def prueba_el_menu_esta_en_cada_pagina_con_sus_siete_destinos_en_orden(client, ruta):
+@pytest.mark.parametrize("ruta", ["/riesgos/", "/riesgos/informe/", "/riesgos/descargas/", "/riesgos/puntos/"])
+def prueba_el_menu_esta_en_cada_pagina_con_sus_destinos_en_orden(client, ruta):
     menu = _menu(client.get(ruta).content.decode())
     posiciones = [menu.index(f'<a href="{r}"') for _, r in DESTINOS_MENU]
     assert posiciones == sorted(posiciones)
@@ -533,7 +549,7 @@ def prueba_el_mapa_lleva_el_menu_flotante_sin_las_pildoras_viejas(client):
 
 
 def prueba_las_paginas_ya_no_llevan_migas_ni_mira_tambien(client):
-    for ruta in ["/riesgos/informe/", "/riesgos/mapa-del-tiempo/", "/riesgos/descargas/", "/riesgos/puntos/"]:
+    for ruta in ["/riesgos/informe/", "/riesgos/descargas/", "/riesgos/puntos/"]:
         html = client.get(ruta).content.decode()
         assert 'class="migas"' not in html and "Mira también" not in html
         assert "Código abierto (Apache 2.0)" in html  # la firma conserva el aviso del código

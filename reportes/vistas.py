@@ -410,7 +410,7 @@ def manifiesto_app(request):
             "id": "/riesgos/",  # se mantiene el de la primera versión: quien ya la instaló conserva su app
             "name": "SOS Galápagos",
             "short_name": "SOS Galápagos",
-            "description": "Mapa de riesgos, clima en vivo y avisos de la emergencia en Galápagos. Información preliminar, no oficial.",
+            "description": "Mapa de riesgos, clima en vivo y avisos de la emergencia en Galápagos.",
             "lang": "es",
             "start_url": "/riesgos/",
             "scope": "/",
@@ -424,7 +424,6 @@ def manifiesto_app(request):
             "shortcuts": [
                 {"name": "Reportar", "url": "/riesgos/reportar/"},
                 {"name": "Clima", "url": "/clima/"},
-                {"name": "Lluvia y viento", "url": "/riesgos/mapa-del-tiempo/"},
                 {"name": "Línea del tiempo", "url": "/riesgos/informe/"},
             ],
         },
@@ -523,7 +522,11 @@ def relieve(request, ruta):
 
 @require_GET
 def tiempo(request):
-    """Mapa de lluvia y viento de los modelos, animado. Los datos los sirve la API de esta aplicación."""
+    """Mapa de lluvia y viento de los modelos, animado. Los datos los sirve la API de esta aplicación.
+
+    Sin ruta desde el 1-dic-2026: /riesgos/mapa-del-tiempo/ redirige a /clima/#cLluviaMapa (reportes/rutas.py).
+    Se conserva para volver atrás si hiciera falta.
+    """
     return render(request, "reportes/tiempo.html", {"datos": "/riesgos/api/clima/lluvia-mapa.json"})
 
 
