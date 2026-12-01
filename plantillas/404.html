@@ -1,0 +1,23 @@
+{# SOS Galápagos · © 2026 Universidad San Francisco de Quito (USFQ) · Autor: Julián Maya <jamaya@usfq.edu.ec> · Licencia Apache 2.0 (ver LICENSE y NOTICE): puede reutilizarse dando crédito. #}
+{% extends "base.html" %}
+{# Página de «no encontrado» de todo lo que sirve Django (/, /riesgos/, /privacidad). Django la usa sola con DEBUG apagado. Sin consultas a la base. #}
+{% load reportes_extras %}
+{% block titulo %}No encontramos esa página{% endblock %}
+{% block descripcion %}Esa dirección no existe en SOS Galápagos. Desde aquí puedes reportar, ver el mapa de riesgos o el clima. Emergencias: 911.{% endblock %}
+{% block estilos_despues %}<link rel="stylesheet" href="{% propio 'portada/portada.css' %}">{% endblock %}
+{% block clase_cuerpo %}con-portada{% endblock %}
+{% block contenido %}
+<main class="pt pt-404" id="inicio">
+  <h1 class="pt-titulo">No encontramos esa página</h1>
+  <p class="pt-sub">Puede que el enlace esté mal escrito o que la página ya no exista. Esto es lo que puedes hacer desde aquí:</p>
+  <nav class="pt-acciones" aria-label="Acciones principales">
+    <a class="pt-boton-rojo" href="/riesgos/reportar/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Reportar un punto</a>
+    <a class="pt-boton pt-boton-grande" href="/riesgos/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Ver el mapa de riesgos</a>
+    <a class="pt-boton pt-boton-grande" href="/clima/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 9a3.5 3.5 0 0 1 .5 6.97"/><path d="M9 21l1-2M13 21l1-2M17 19l1-2"/></svg>Ver el clima en vivo</a>
+  </nav>
+  <div class="pt-lista">
+    <a class="pt-fila pt-fila-911" href="tel:911"><span><b>Emergencia:</b> llama al 911</span><b class="pt-rojo">911</b></a>
+    <a class="pt-fila" href="/"><span>Ir a la portada</span><b class="pt-ir">Inicio →</b></a>
+  </div>
+</main>
+{% endblock %}

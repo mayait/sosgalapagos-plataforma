@@ -148,7 +148,9 @@ def prueba_la_portada_lee_el_nivel_guardado(client):
     assert "Lluvia medida ahora" in pagina and 'href="/clima/?zona=santa-cruz-alta"' in pagina
     assert '<span class="pt-nivel tono-alto">' in pagina and "</span>alto</span>" in pagina
     assert "es-viejo" in pagina and "<small>dato de las " in pagina  # La Cascada: su última medición es de hace 95 min
-    assert "sin estaciones" in pagina
+    # Isabela no tiene estaciones: lo dice entero y manda al pronóstico, sin «sin estaciones» a secas.
+    assert "Aquí no hay estaciones que midan la lluvia. <span class=\"pt-ir\">Mira el pronóstico →</span>" in pagina
+    assert 'href="/clima/?zona=isabela"' in pagina
     # Las cifras y la línea de causa ya no están en la portada: se ven en /clima/.
     assert " mm" not in pagina and "Sigue alto" not in pagina and "Ver la lluvia en vivo en cada estación" not in pagina
     assert "No es una alerta oficial" not in pagina  # el aviso de la API no se copia a la portada

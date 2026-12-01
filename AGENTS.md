@@ -51,7 +51,8 @@ Plataforma de reportes de riesgo de SOS Galápagos: un mapa único donde la gent
 | Tocar el informe (línea del tiempo y lluvia) | `estaticos/mapa/informe.js` y `plantillas/reportes/informe.html` |
 | Saber cómo se retiró el visor de `/mapas` y cómo volver atrás | `docs/plan-baja-mapas.md` |
 | Tocar el buscador o «Mis puntos» | `estaticos/mapa/buscar.js` |
-| Tocar la animación de lluvia de la portada (próximas 24 horas) | `LluviaMapa.reel` en `estaticos/mapa/lluvia-mapa.js` (el motor que comparte con `/clima/`), `estaticos/portada/portada.js` y `plantillas/portada/portada.html`. Los datos son el recorte `?horas=24` de `/riesgos/api/clima/lluvia-mapa.json` |
+| Tocar la animación de lluvia (próximas 24 horas) | Vive en `/clima/` desde el 1-dic-2026 (repo `sosgalapagos-datos`, `clima/web/index.html`). El motor es `LluviaMapa.reel` en `estaticos/mapa/lluvia-mapa.js`, con `estaticos/portada/islas.json`, y los datos, el recorte `?horas=24` de `/riesgos/api/clima/lluvia-mapa.json`. La portada solo enlaza a `/clima/#cLluviaMapa`; `estaticos/portada/portada.js` quedó sin enlazar |
+| Tocar la portada (orden, «¿Necesitas ayuda?», boletines, «Quiénes somos») o la página 404 | `plantillas/portada/portada.html`, `estaticos/portada/portada.css`, `portada/vistas.py` y `plantillas/404.html`. Los atajos (`/refugios`, `/ayuda`, `/donar`…) están en `portada/rutas.py` (`ATAJOS`) |
 | Tocar WhatsApp (filtro, modelo, conversación) | `entradas/` y `docs/whatsapp.md`. Se prueba con `despliegue/local.sh whatsapp_probar` |
 | Cambiar de modelo de lenguaje (Anthropic o Gemini) | La variable `IA_MODELO`; nada de código |
 | Tocar «Ayúdanos a ubicar» (lista, mapa, regla de coincidencia) | `reportes/reglas.py` (`proponer_ubicacion`), `UBICAR_*` en los ajustes, `plantillas/reportes/ubicar*.html` y `estaticos/mapa/ubicar.js` |

@@ -1,6 +1,6 @@
 # SOS Galápagos · © 2026 Universidad San Francisco de Quito (USFQ) · Autor: Julián Maya <jamaya@usfq.edu.ec>
 # Licencia Apache 2.0 (ver LICENSE y NOTICE): puede reutilizarse dando crédito.
-"""Contenido fijo de la portada: los enlaces de «Más», los grupos de WhatsApp y el apoyo ante violencia.
+"""Contenido fijo de la portada: los grupos de WhatsApp y el apoyo ante violencia.
 
 Lo que cambia cada día (aviso, situación, organizaciones) se edita en el admin (portada/models.py).
 Aquí solo va lo estable. Regla: nada de contactos personales, solo instituciones.
@@ -8,16 +8,9 @@ Aquí solo va lo estable. Regla: nada de contactos personales, solo institucione
 Ya no están el registro de damnificados del GAD ni el formulario del COE: los dos enlaces se
 rompieron y no hay otros (23-nov-2026). Las referencias científicas pasaron a /riesgos/descargas/.
 """
-from reportes import menu
 
-# «Más»: píldoras a lo que no cabe en la portada. Los nombres son los del menú del sitio (reportes/menu.py).
-_NOMBRE = {ruta: nombre for nombre, ruta, _ in menu.DESTINOS}
-MAS = [
-    {"nombre": "Clima completo", "ruta": "/clima/"},
-    {"nombre": _NOMBRE["/riesgos/informe/"], "ruta": "/riesgos/informe/"},
-    {"nombre": _NOMBRE["/riesgos/mapa-del-tiempo/"], "ruta": "/riesgos/mapa-del-tiempo/"},
-    {"nombre": _NOMBRE["/riesgos/descargas/"], "ruta": "/riesgos/descargas/"},
-]
+# La sección «Más» (píldoras a /clima/, la línea del tiempo, lluvia y viento y descargas) se quitó el
+# 1-dic-2026: repetía el menú del sitio y dependía de sus destinos (reportes/menu.py).
 
 GRUPOS_WHATSAPP = [
     {"nombre": "Comunidad de brigadas de Santa Cruz", "url": "https://chat.whatsapp.com/Ietg8wTqjCWC1X2osW7AYM",
