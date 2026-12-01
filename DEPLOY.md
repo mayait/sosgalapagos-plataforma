@@ -55,7 +55,7 @@ del usuario 10001, el de la imagen. Todo cambio en el servidor es un commit en `
 | `/srv/sosgalapagos-clima/datos` | esta plataforma | el `worker` |
 | `/srv/sosgalapagos-descargas` | `sosgalapagos-datos` | `servidores/publicar.sh descargas` |
 | `/srv/sosgalapagos-estudios` | `sosgalapagos-informes` | `publicar.sh` |
-| `/srv/sosgalapagos-relieve3d` | `sosgalapagos-datos` | `rsync` a mano (`despliegue/servidor.md`, «Relieve del 3D») |
+| `/srv/sosgalapagos-relieve3d` | `sosgalapagos-datos` | a mano: `rsync -az --exclude '._*' geodatos/teselas/relieve3d/ vps:/srv/sosgalapagos-relieve3d/` |
 | `/srv/sosgalapagos-privado` | `estudiantes-riesgo-nino` y a mano | `servidor/publicar.sh` |
 
 Todos usan el alias `vps` de `~/.ssh/config` (variable `SERVIDOR`).
