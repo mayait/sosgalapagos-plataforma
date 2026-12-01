@@ -383,7 +383,7 @@ def lluvia(request):
 @require_GET
 def informe(request):
     """Línea del tiempo: todos los reportes y cuánto ha llovido, con filtros."""
-    return render(request, "reportes/informe.html", {"configuracion": _configuracion(), "por_ubicar": PorUbicar.objects.publicos().count()})
+    return render(request, "reportes/informe.html", {"configuracion": _configuracion(), "por_ubicar": PorUbicar.objects.publicos().count(), "cuenta_ubicar": reglas.cuenta_por_ubicar()})
 
 
 @require_GET
@@ -599,14 +599,13 @@ def push_suscribir(request):
 
 
 # ── «Ayúdanos a ubicar» ──────────────────────────────────────────────────────
-def _cuenta_por_ubicar():
-    """Cuántos esperan su lugar, separando las fotos de los avisos sin foto: no todo es una foto."""
-    publicos = PorUbicar.objects.publicos()
-    total = publicos.count()
-    fotos = publicos.exclude(foto="").exclude(foto__isnull=True).count()
-    return {"total": total, "total_fotos": fotos, "total_textos": total - fotos}
+def _red(request):
+    """Resumen de la red de quien pide (detrás de Cloudflare, la IP real viene en CF-Connecting-IP)."""
+    ip = request.headers.get("CF-Connecting-IP") or (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip() or request.META.get("REMOTE_ADDR", "")
+    return reglas.huella_de_red(ip)
 
 
+@ensure_csrf_cookie
 @require_GET
 def ubicar_lista(request):
     """Fotos que llegaron sin lugar: cualquiera ayuda a ponerlas en el mapa. Solo foto, hora y texto limpio."""
@@ -616,10 +615,22 @@ def ubicar_lista(request):
     for p in pendientes:
         p.ya_la_ubique = p.pk in mias
     return render(request, "reportes/ubicar_lista.html", {
-        "pendientes": pendientes, **_cuenta_por_ubicar(), "tabla": reglas.tabla_de_ubicadores(),
+        "pendientes": pendientes, **(cuenta := reglas.cuenta_por_ubicar()), "cuenta": cuenta, "tabla": reglas.tabla_de_ubicadores(),
         "yo": reglas.colaborador_de(huella), "valores": settings.PUNTOS, "coincidencias": settings.UBICAR_COINCIDENCIAS,
-        "metros": settings.UBICAR_METROS,
+        "metros": settings.UBICAR_METROS, "marcas_irrelevante": settings.MARCAS_IRRELEVANTE,
     })
+
+
+@require_POST
+def ubicar_irrelevante(request, id_publico):
+    """«Irrelevante»: no sirve ubicarlo. Guarda la marca; sale de la cola con coordinación o con varias personas."""
+    item = get_object_or_404(PorUbicar, id_publico=id_publico)
+    huella, nuevo = _huella(request)
+    de_coordinacion = request.user.is_authenticated and request.user.is_staff
+    resultado = reglas.marcar_irrelevante(huella=huella, red=_red(request), de_coordinacion=de_coordinacion, por_ubicar=item)
+    if resultado.error:
+        return _con_galleta(JsonResponse({"error": resultado.error}, status=429), nuevo)
+    return _con_galleta(JsonResponse({"marcada": True, "aplicada": resultado.aplicada, "faltan": resultado.faltan}), nuevo)
 
 
 @ensure_csrf_cookie

@@ -178,3 +178,83 @@ def prueba_una_foto_reciente_confirma_con_su_hora_sin_acortar():
     assert r.duplicado and r.reporte.pk == vivo.pk
     vivo.refresh_from_db()
     assert vivo.vence_en == vence_antes  # se vio hace 2 horas: no alarga más allá de lo que ya tenía
+
+
+# ── «Irrelevante» (Julián, 1-dic-2026) ──────────────────────────────────────
+def irrelevante(client, item, ip="1.1.1.1"):
+    return client.post(f"/riesgos/ubicar/{item.id_publico}/irrelevante/", headers={"CF-Connecting-IP": ip})
+
+
+def prueba_una_persona_no_saca_nada_de_la_cola(client):
+    from reportes.models import Marca
+
+    item = por_ubicar()
+    r = irrelevante(client, item)
+    assert r.status_code == 200 and r.json() == {"marcada": True, "aplicada": False, "faltan": 2}
+    irrelevante(client, item)  # la misma persona otra vez no suma
+    item.refresh_from_db()
+    assert item.estado == EstadoUbicar.PENDIENTE and Marca.objects.count() == 1
+    marca = Marca.objects.get()
+    assert marca.huella and marca.red and "1.1.1.1" not in marca.red  # la IP nunca se guarda en claro
+
+
+def prueba_tres_personas_la_sacan_sin_borrarla(client):
+    from django.test import Client
+
+    item = por_ubicar()
+    for i in range(3):
+        r = irrelevante(Client(), item, ip=f"10.0.0.{i}")
+    assert r.json()["aplicada"]
+    item.refresh_from_db()
+    assert item.estado == EstadoUbicar.DESCARTADO and item not in PorUbicar.objects.publicos()
+    assert item.id_publico not in client.get("/riesgos/ubicar/").content.decode()
+    # Coordinación la devuelve y las marcas viejas ya no cuentan.
+    assert reglas.devolver_a_la_cola(item)
+    irrelevante(Client(), item, ip="10.0.0.9")
+    item.refresh_from_db()
+    assert item.estado == EstadoUbicar.PENDIENTE
+
+
+def prueba_una_misma_red_no_vacia_la_cola(client, settings):
+    from django.test import Client
+
+    item = por_ubicar()
+    for _ in range(5):
+        irrelevante(Client(), item, ip="200.1.1.1")  # cinco teléfonos detrás de la misma IP
+    item.refresh_from_db()
+    assert item.estado == EstadoUbicar.PENDIENTE  # cuentan como mucho MARCAS_POR_RED (2) de 3
+
+
+def prueba_coordinacion_la_saca_con_una_marca(client, django_user_model):
+    jefa = django_user_model.objects.create_user("jefa", password="x", is_staff=True)
+    client.force_login(jefa)
+    item = por_ubicar()
+    assert irrelevante(client, item).json()["aplicada"]
+    item.refresh_from_db()
+    assert item.estado == EstadoUbicar.DESCARTADO and "coordinación" in item.motivo_revision
+
+
+def prueba_marcar_pide_csrf():
+    from django.test import Client
+
+    item = por_ubicar()
+    assert Client(enforce_csrf_checks=True).post(f"/riesgos/ubicar/{item.id_publico}/irrelevante/").status_code == 403
+
+
+def prueba_hay_tope_por_hora(client, settings):
+    settings.LIMITE_MARCAS_HORA = 2
+    for _ in range(2):
+        irrelevante(client, por_ubicar())
+    assert irrelevante(client, por_ubicar()).status_code == 429
+
+
+def prueba_la_lista_lleva_el_boton(client):
+    item = por_ubicar()
+    pagina = client.get("/riesgos/ubicar/").content.decode()
+    assert f'data-irrelevante="/riesgos/ubicar/{item.id_publico}/irrelevante/"' in pagina and ">Irrelevante</button>" in pagina
+
+
+def prueba_la_frase_no_dice_fotos_si_hay_avisos_sin_foto():
+    por_ubicar()
+    PorUbicar.objects.create(visto_en=timezone.now(), texto="Se desbordó la quebrada frente a la escuela")
+    assert reglas.cuenta_por_ubicar()["frase"] == "Una foto y un aviso sin foto esperan"

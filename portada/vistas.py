@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_GET, require_safe
 
+from reportes import reglas as reglas_reportes
 from reportes.models import PorUbicar
 
 from . import ahora as lectura_ahora
@@ -147,6 +148,7 @@ def portada(request):
         # Si coordinación dice hoy algo de refugios, se lee ahí; si no, la portada no promete refugios abiertos.
         "refugio_hoy": any("refugio" in f"{s.tema} {s.texto}".lower() for s in situacion),
         "por_ubicar": PorUbicar.objects.publicos().count(),
+        "cuenta_ubicar": reglas_reportes.cuenta_por_ubicar(),
         "correo": settings.PRIVACIDAD_CORREO,
         "con_donar": [o for o in aliadas if o.donar],
         "otras": [o for o in aliadas if not o.donar],

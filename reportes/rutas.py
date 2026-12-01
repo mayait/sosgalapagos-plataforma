@@ -17,6 +17,7 @@ urlpatterns = [
     path("puntos/", vistas.puntos, name="puntos"),
     path("ubicar/", vistas.ubicar_lista, name="ubicar_lista"),
     path("ubicar/<str:id_publico>/", vistas.ubicar, name="ubicar"),
+    path("ubicar/<str:id_publico>/irrelevante/", vistas.ubicar_irrelevante, name="ubicar_irrelevante"),
     # «Lluvia y viento» vive ahora en /clima/ (1-dic-2026). La vista y la plantilla se conservan
     # (vistas.tiempo, reportes/tiempo.html) por si hay que volver atrás. 302 hasta confirmarlo; luego 301.
     path("mapa-del-tiempo/", RedirectView.as_view(url="/clima/#cLluviaMapa", permanent=False), name="tiempo"),

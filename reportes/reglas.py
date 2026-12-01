@@ -30,7 +30,10 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from .models import Colaborador, Confirmacion, Estado, EstadoUbicar, Fuente, MotivoCierre, PorUbicar, Reporte, TipoConfirmacion, TipoRiesgo, Ubicacion
+from .models import (
+    Colaborador, Confirmacion, Estado, EstadoUbicar, Fuente, Marca, MotivoCierre, PorUbicar, Reporte, TipoConfirmacion, TipoMarca,
+    TipoRiesgo, Ubicacion,
+)
 
 
 def calcular_vence(visto_en, plazo_horas):
@@ -138,6 +141,10 @@ CALMA = re.compile(r"tranquil|cero nervio|no se (ponga|pongan|preocupe)|ya (bajo
 # Una foto cuyo texto solo habla de la lluvia («Santa Rosa full lluvia», «está cayendo muy fuerte»)
 # muestra el tiempo, no un riesgo en un lugar: no se pide ubicar (Julián, 1-dic-2026).
 LLUVIA = re.compile(r"llov|llue|lluvi|garua|aguacero|chubasco|cayendo|viento|nublad")
+# Una foto cuyo texto es un pedido, una oferta o un trámite («tengo ropa para regalar», «si alguien
+# tiene contactos», «se perdió este tanque») no muestra un riesgo en un lugar: se guarda sin pedirla.
+PEDIDO = re.compile(r"regal|(?<![a-z])don(o|amos|ar|acion)|vend|arriend|alquil|contacto|dirigente|alguien (tiene|sabe|conoce|que)|"
+                    r"se perdio|extraviad|perdid[oa]|simulad|busco|buscamos|necesit|informacion|numero")
 MUESTRA_MINIMA = 0.5   # la foto muestra la emergencia (pregunta «muestra» de la ingesta), PRELIMINAR
 RIESGO_MINIMO = 0.6    # el texto sin foto es muy relevante (pregunta «riesgo» de la ingesta), PRELIMINAR
 
@@ -170,6 +177,8 @@ def vale_ubicar(*, texto, tiene_foto, clasificacion=None, pista=None):
         t = _sin_tildes(texto)
         if LLUVIA.search(t) and not RIESGO.search(t):
             return False, "la foto es de la lluvia en general"
+        if PEDIDO.search(t) and not RIESGO.search(t):
+            return False, "la foto acompaña un pedido o una oferta, no un riesgo"
         return True, ""
     t = _sin_tildes(texto)
     if len(t) < 15 or not revela_riesgo(t):
@@ -216,6 +225,8 @@ def devolver_a_la_cola(item):
     if item.estado != EstadoUbicar.DESCARTADO or not clasificacion.pop("guardada", False):
         return False  # una foto repetida o descartada a mano no se devuelve por aquí
     anterior = clasificacion.pop("estado_anterior", None) or EstadoUbicar.PENDIENTE
+    # Las marcas «Irrelevante» de antes ya no cuentan: coordinación decidió que sí vale.
+    clasificacion["devuelta_en"] = timezone.now().isoformat()
     item.estado, item.motivo_revision, item.clasificacion = anterior, "", clasificacion
     item.save(update_fields=["estado", "motivo_revision", "clasificacion"])
     return True
@@ -480,3 +491,94 @@ def aprobar_por_ubicar(item):
     item.motivo_revision = ""
     item.save(update_fields=["estado", "motivo_revision"])
     return item
+
+
+# ── Marcas: «Irrelevante» (y, en los puntos del mapa, «otra ubicación») ─────
+def huella_de_red(ip):
+    """Resumen con clave de la IP, recortado: no permite volver a la IP. Solo para topes por red."""
+    if not ip:
+        return ""
+    return hmac.new(settings.SECRET_KEY.encode(), f"red:{ip}".encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def personas_que_cuentan(marcas):
+    """Teléfonos distintos, contando como mucho MARCAS_POR_RED de una misma red."""
+    por_red, personas = {}, set()
+    for m in marcas:
+        if m.huella in personas:
+            continue
+        if m.red:
+            if por_red.get(m.red, 0) >= settings.MARCAS_POR_RED:
+                continue
+            por_red[m.red] = por_red.get(m.red, 0) + 1
+        personas.add(m.huella)
+    return personas
+
+
+@dataclass
+class ResultadoMarca:
+    aplicada: bool = False   # con esta marca el elemento salió de la cola (o del mapa)
+    ya: bool = False         # esta persona ya lo había marcado
+    faltan: int = 0
+    error: str = ""
+
+
+@transaction.atomic
+def marcar_irrelevante(*, huella, red="", de_coordinacion=False, por_ubicar=None, ahora=None):
+    """Alguien dice que un elemento de «Ayúdanos a ubicar» no sirve ubicarlo.
+
+    Nunca borra: guarda la marca. El elemento sale de la cola pública (guardar_sin_ubicar, que se
+    deshace) cuando lo marca coordinación o MARCAS_IRRELEVANTE teléfonos distintos (de una misma red
+    cuentan como mucho MARCAS_POR_RED).
+    """
+    ahora = ahora or timezone.now()
+    if not huella:
+        return ResultadoMarca(error="No pudimos reconocer este teléfono. Recarga la página y vuelve a intentarlo.")
+    item = PorUbicar.objects.select_for_update().get(pk=por_ubicar.pk)
+    if item.estado != EstadoUbicar.PENDIENTE:
+        return ResultadoMarca(ya=True)
+    hace_una_hora = ahora - timedelta(hours=1)
+    if not de_coordinacion:
+        recientes = Marca.objects.filter(creada_en__gt=hace_una_hora)
+        if recientes.filter(huella=huella).count() >= settings.LIMITE_MARCAS_HORA or (
+            red and recientes.filter(red=red).count() >= settings.LIMITE_MARCAS_RED_HORA
+        ):
+            return ResultadoMarca(error="Ya marcaste muchas en la última hora. Gracias. Puedes seguir en un rato.")
+    marca, nueva = Marca.objects.get_or_create(
+        por_ubicar=item, tipo=TipoMarca.IRRELEVANTE, huella=huella, defaults={"red": red, "de_coordinacion": de_coordinacion}
+    )
+    marcas = item.marcas.filter(tipo=TipoMarca.IRRELEVANTE).order_by("creada_en")
+    devuelta = (item.clasificacion or {}).get("devuelta_en")
+    if devuelta:
+        from datetime import datetime
+
+        marcas = marcas.filter(creada_en__gt=datetime.fromisoformat(devuelta))
+    marcas = list(marcas)
+    personas = personas_que_cuentan(marcas)
+    if not (de_coordinacion or len(personas) >= settings.MARCAS_IRRELEVANTE):
+        return ResultadoMarca(ya=not nueva, faltan=settings.MARCAS_IRRELEVANTE - len(personas))
+    motivo = "marcada «Irrelevante» por coordinación" if de_coordinacion else f"marcada «Irrelevante» por {len(personas)} personas"
+    guardar_sin_ubicar(item, motivo)
+    contadas = [marca.pk] if de_coordinacion else [m.pk for m in marcas if m.huella in personas]
+    Marca.objects.filter(pk__in=contadas).update(aplicada=True)
+    return ResultadoMarca(aplicada=True, ya=not nueva)
+
+
+def cuenta_por_ubicar():
+    """Cuántos esperan su lugar en «Ayúdanos a ubicar», separando fotos de avisos sin foto.
+
+    `frase` es lo que se lee en la portada, la línea del tiempo y la lista: no dice «fotos» si
+    alguno no tiene foto.
+    """
+    publicos = PorUbicar.objects.publicos()
+    total = publicos.count()
+    fotos = publicos.exclude(foto="").exclude(foto__isnull=True).count()
+    textos = total - fotos
+    partes = []
+    if fotos:
+        partes.append("una foto" if fotos == 1 else f"{fotos} fotos")
+    if textos:
+        partes.append("un aviso sin foto" if textos == 1 else f"{textos} avisos sin foto")
+    frase = " y ".join(partes)
+    frase = (frase[:1].upper() + frase[1:] + (" espera" if total == 1 else " esperan")) if total else ""
+    return {"total": total, "total_fotos": fotos, "total_textos": textos, "frase": frase}

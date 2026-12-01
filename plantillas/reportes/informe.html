@@ -9,7 +9,7 @@
   <p class="form-ayuda">Lo que ha pasado desde que empezó la emergencia, día por día: lo que reporta la comunidad, los avisos que mandamos a los teléfonos, los comunicados oficiales, las noticias y los informes. Lo que reporta la comunidad y lo que avisamos <b>no es información oficial</b>; lo oficial lleva el nombre de su institución y el enlace al documento.</p>
 
   {# «Ayúdanos a ubicar»: fotos de los grupos de WhatsApp que llegaron sin lugar. #}
-  {% if por_ubicar %}<a class="ubicar-aviso" href="{% url 'reportes:ubicar_lista' %}" id="ayudanos-a-ubicar"><b>{{ por_ubicar }}</b><span><strong>Ayúdanos a ubicar</strong>{% if por_ubicar == 1 %}Una foto llegó{% else %}Fotos que llegaron{% endif %} sin decir dónde. ¿Reconoces el lugar?</span></a>{% endif %}
+  {% if por_ubicar %}<a class="ubicar-aviso" href="{% url 'reportes:ubicar_lista' %}" id="ayudanos-a-ubicar"><b>{{ por_ubicar }}</b><span><strong>Ayúdanos a ubicar</strong>{{ cuenta_ubicar.frase }} su lugar: llegaron sin decir dónde. ¿Reconoces el lugar?</span></a>{% endif %}
 
   <form class="filtros" onsubmit="return false" aria-label="Filtros" role="search">
     <label class="filtro-buscar">Buscar<input type="search" id="f-buscar" placeholder="Una calle, un barrio, una palabra" autocomplete="off" enterkeyhint="search"></label>

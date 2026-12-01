@@ -221,3 +221,9 @@ def prueba_el_mismo_texto_con_otra_foto_se_guarda_al_llegar(client):
     subir(client, foto=foto(), texto="Precaución, se desbordó la encañada del Carmen")
     r = subir(client, id_origen="wa:segunda0123456789", foto=foto("tomato"), texto="Precaución, se desbordó la encañada del Carmen")
     assert r.json()["destino"] == "guardada"
+
+
+@pytest.mark.parametrize("texto", ["Vecinos tengo ropa para regalar", "Por favor ayuden con información de este tanque, se perdió", "Ubicación simulada"])
+def prueba_foto_de_un_pedido_o_una_oferta_se_guarda(client, texto):
+    r = subir(client, foto=foto(), texto=texto, clasificacion='{"muestra": 0.9}')
+    assert r.json()["destino"] == "guardada"

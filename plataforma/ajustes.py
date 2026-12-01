@@ -211,6 +211,16 @@ UBICAR_DIAS = 7                # lo que lleva más de esto sin ubicar deja de pe
 UBICAR_TIPO_POR_DEFECTO = "agua_via"  # si el clasificador no supo el tipo
 LIMITE_UBICAR_HORA = 40        # propuestas por dispositivo y hora
 
+# ── Marcas «Irrelevante» y «otra ubicación» (PRELIMINARES; ver reportes/reglas.py, marcar) ──
+# Un elemento sale de la cola (o del mapa) cuando lo marcan MARCAS_IRRELEVANTE teléfonos distintos,
+# o en cuanto lo marca alguien de coordinación. De una misma red (misma IP, con resumen) cuentan como
+# mucho MARCAS_POR_RED: en Galápagos muchos teléfonos salen por la misma IP de la operadora, así que
+# la red no sirve para contar personas, pero sí para que una sola casa no vacíe la cola.
+MARCAS_IRRELEVANTE = 3
+MARCAS_POR_RED = 2
+LIMITE_MARCAS_HORA = 30         # marcas por teléfono y hora
+LIMITE_MARCAS_RED_HORA = 120    # marcas por red y hora
+
 # Dirección pública del sitio, para los enlaces que se mandan por WhatsApp y en los avisos.
 SITIO_URL = entorno("SITIO_URL", "http://localhost:8000" if DEBUG else "https://sosgalapagos.org")
 
