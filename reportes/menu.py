@@ -8,24 +8,27 @@ El panel de /clima/ (repositorio de datos) lleva una copia de los enlaces de res
 un destino aquí, cámbielo también allí.
 """
 
-# (nombre, ruta, dónde va): True en la barra del escritorio, False solo en «Más», None fuera del menú.
-# Menú por tareas, en palabras de vecino (1-dic-2026). Coordinación entra por /riesgos/admin/,
-# sin enlace en el menú.
+# Dónde va cada destino: en la barra del escritorio, solo en «Más» o fuera del menú.
+BARRA, MAS, FUERA_DEL_MENU = True, False, None
+
+# (nombre, ruta, dónde va). Menú por tareas, en palabras de vecino (1-dic-2026).
+# Coordinación entra por /riesgos/admin/, sin enlace en el menú.
 DESTINOS = [
-    ("Inicio", "/", True),
-    ("Mapa de riesgos", "/riesgos/", True),
-    ("Clima", "/clima/", True),
-    ("Línea del tiempo", "/riesgos/informe/", True),
-    ("Reportar", "/riesgos/reportar/", False),
-    ("Necesito ayuda", "/#ayuda", False),
-    ("Quiero ayudar", "/#quieres-ayudar", False),
-    ("Ayúdanos a ubicar", "/riesgos/ubicar/", False),
-    ("Vecinos que más avisan", "/riesgos/puntos/", False),
-    ("Descargar capas", "/riesgos/descargas/", False),
-    ("Privacidad", "/privacidad", False),  # una sola política para todo el sitio
-    # Ya no va en el menú: es parte de /clima/ y la ruta redirige allí. Se queda solo porque la
-    # portada (portada/contenido.py) toma de aquí el nombre de su píldora.
-    ("Lluvia y viento", "/riesgos/mapa-del-tiempo/", None),
+    ("Inicio", "/", BARRA),
+    ("Mapa de riesgos", "/riesgos/", BARRA),
+    ("Clima", "/clima/", BARRA),
+    ("Línea del tiempo", "/riesgos/informe/", BARRA),
+    ("Reportar", "/riesgos/reportar/", MAS),
+    ("Necesito ayuda", "/#ayuda", MAS),
+    ("Quiero ayudar", "/#quieres-ayudar", MAS),
+    ("Ayúdanos a ubicar", "/riesgos/ubicar/", MAS),
+    ("Vecinos que más avisan", "/riesgos/puntos/", MAS),
+    ("Descargar capas", "/riesgos/descargas/", MAS),
+    ("Privacidad", "/privacidad", MAS),  # una sola política para todo el sitio
+    # «Lluvia y viento» ya es parte de /clima/ y su ruta redirige allí. Sigue en la lista solo
+    # porque la portada (portada/contenido.py) toma de aquí el nombre de su píldora: se quita
+    # cuando la rama ux-portada deje de leerlo.
+    ("Lluvia y viento", "/riesgos/mapa-del-tiempo/", FUERA_DEL_MENU),
 ]
 
 # Aviso general, igual en todas las páginas. El corto cabe en la línea del teléfono; el largo va
@@ -35,4 +38,4 @@ AVISO_RESTO = "Las alertas las da el COE y el pronóstico oficial es del INAMHI.
 
 
 def destinos():
-    return [{"nombre": n, "ruta": r, "barra": b} for n, r, b in DESTINOS if b is not None]
+    return [{"nombre": n, "ruta": r, "barra": b} for n, r, b in DESTINOS if b is not FUERA_DEL_MENU]

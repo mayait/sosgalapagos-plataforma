@@ -410,7 +410,7 @@ def manifiesto_app(request):
             "id": "/riesgos/",  # se mantiene el de la primera versión: quien ya la instaló conserva su app
             "name": "SOS Galápagos",
             "short_name": "SOS Galápagos",
-            "description": "Mapa de riesgos, clima en vivo y avisos de la emergencia en Galápagos.",
+            "description": "Mapa de riesgos, clima en vivo y avisos de la emergencia en Galápagos. Información de apoyo, no oficial.",
             "lang": "es",
             "start_url": "/riesgos/",
             "scope": "/",
