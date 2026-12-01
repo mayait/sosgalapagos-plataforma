@@ -88,7 +88,7 @@
     .sos-menu-abrir svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
     .sos-menu-abrir .sos-mas{display:none}
     .sos-menu-abrir:focus-visible,.sos-menu a:focus-visible,.sos-menu-panel a:focus-visible,.sos-menu-panel button:focus-visible{outline:3px solid #e11b22;outline-offset:2px}
-    .sos-menu-aviso{box-sizing:border-box;display:flex;align-items:center;justify-content:center;height:var(--sos-aviso-alto);margin:0;padding:0 12px;overflow:hidden;background:#fff;border-bottom:1px solid #e5e5e5;color:#666;font-size:11.5px;line-height:1.3;text-align:center;text-wrap:balance}
+    .sos-menu-aviso{box-sizing:border-box;display:flex;align-items:center;justify-content:center;height:var(--sos-aviso-alto);margin:0;padding:0 12px;overflow:hidden;background:#fff;border-bottom:1px solid #e5e5e5;color:#666;font-size:12.5px;line-height:1.3;text-align:center;text-wrap:balance}
     .sos-menu-aviso b{color:#1d1d1b;font-weight:700}
     .sos-menu:not(.sos-menu-flotante) .sos-menu-aviso .sos-aviso-tel{display:none}  /* la barra ya tiene el botón 911 */
     .sos-aviso-largo{display:none}

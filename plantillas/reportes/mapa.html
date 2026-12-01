@@ -16,6 +16,12 @@
       <button type="button" data-periodo="24h" aria-pressed="false">24 h</button>
       <button type="button" data-periodo="evento" aria-pressed="false">Todo el evento</button>
     </div>
+    {# Nota de la primera visita: el azul no es agua. No bloquea el mapa; se cierra con la X y no vuelve. #}
+    <div class="nota-azul flotante" id="nota-azul" role="note" hidden>
+      <span class="azul-muestra" aria-hidden="true"></span>
+      <p><b>El azul no es agua:</b> marca por dónde podría correr si llueve muy fuerte. <button type="button" class="nota-azul-mas" data-nota-azul-mas>Saber más</button></p>
+      <button type="button" class="nota-azul-cerrar" data-nota-azul-cerrar aria-label="Cerrar la nota">×</button>
+    </div>
   </div>
 
   <button class="buscar-boton flotante" type="button" id="buscar-abrir" aria-label="Buscar una calle, un barrio o un lugar"><svg><use href="#i-lupa"/></svg></button>
@@ -44,7 +50,8 @@
     <button type="button" class="visor-paso siguiente" id="visor-siguiente" aria-label="Foto siguiente">›</button>
   </div>
 
-  {# Bienvenida: sale la primera vez que alguien abre el mapa (23-nov-2026: circulaba que el azul era agua bajo tierra). #}
+  {# «El azul no es agua», completo (23-nov-2026: circulaba que el azul era agua bajo tierra).
+     Desde el 1-dic-2026 ya no se abre solo: lo abre «Saber más» de la nota sobre el mapa. #}
   <dialog class="bienvenida" id="bienvenida" aria-labelledby="bienvenida-titulo">
     <h2 id="bienvenida-titulo">El azul no es agua</h2>
     <p><span class="azul-muestra" aria-hidden="true"></span> Las zonas azules son las partes bajas junto a las quebradas, o por donde hubo quebradas, por donde podría correr el agua <b>si llueve muy fuerte</b>.</p>
