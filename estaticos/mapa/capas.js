@@ -585,7 +585,7 @@
       h += `<div class="capas-grupo"><div class="capas-titulo">Descargar todas las capas</div><span class="capa-descargas todo">
         <a href="${x(conV(u + estado.todo.shp.url))}" download>↓ Shapefile <i>${x(estado.todo.shp.tam)}</i></a>
         <a href="${x(conV(u + estado.todo.geojson.url))}" download>↓ GeoJSON <i>${x(estado.todo.geojson.tam)}</i></a></span>
-        <p class="capas-nota">Coordenadas WGS 84 (EPSG:4326). Cada archivo trae su fuente y su licencia. Los modelos son estimaciones propias, no datos oficiales. Visor completo en <a href="${x(u)}">/mapas</a>.</p>
+        <p class="capas-nota">Coordenadas WGS 84 (EPSG:4326). Cada archivo trae su fuente y su licencia. Los modelos son estimaciones propias, no datos oficiales.</p>
         <p class="capas-nota"><a href="${x(SOS.paginaCreditos())}">Quién hizo cada capa: créditos y licencias →</a></p></div>`;
     }
     const cuerpo = document.getElementById('capas-cuerpo'), altura = cuerpo.scrollTop;

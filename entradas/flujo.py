@@ -249,7 +249,7 @@ def _pasar_a_coordinacion(conversacion, mensaje):
     mensaje.save(update_fields=["candidato", "estado_cola"])
     conversacion.espera, conversacion.intentos = "", 0
     conversacion.save()
-    respuesta = "Gracias. Con lo que tengo no alcanzo a ponerlo en el mapa; lo paso a coordinación para que lo revise una persona. Si es una emergencia, llama al 911."
+    respuesta = "Gracias por avisar. Con lo que tengo no alcanzo a ponerlo en el mapa, así que lo paso a coordinación para que lo revise una persona. Si es una emergencia, llama al 911."
     _responder(conversacion, mensaje, respuesta)
     return respuesta
 
@@ -258,7 +258,7 @@ def _publicar(conversacion, mensaje, tipo, b):
     huella = mensaje.remitente_hash
     hace_una_hora = timezone.now() - timedelta(hours=1)
     if Reporte.objects.filter(huella=huella, creado_en__gt=hace_una_hora).count() >= settings.LIMITE_REPORTES_HORA:
-        respuesta = "Ya enviaste muchos avisos en la última hora. Si es una emergencia, llama al 911."
+        respuesta = "Ya enviaste muchos avisos en la última hora. Espera un rato y vuelve a escribirme. Si es una emergencia, llama al 911."
         _responder(conversacion, mensaje, respuesta)
         return respuesta
 

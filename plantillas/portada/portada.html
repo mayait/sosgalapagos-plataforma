@@ -2,14 +2,17 @@
 {% extends "base.html" %}
 {% load static reportes_extras %}
 {% block titulo %}Lluvias de El Niño en Galápagos{% endblock %}
-{% block descripcion %}SOS Galápagos (Sociedad Civil Galápagos · USFQ): la lluvia de las próximas 24 horas, los boletines oficiales, el mapa de riesgos y cómo pedir o dar ayuda en Santa Cruz, San Cristóbal e Isabela. Emergencias: 911.{% endblock %}
+{% block descripcion %}Qué pasa ahora en Galápagos con las lluvias: cómo está tu zona, cómo reportar y cómo pedir o dar ayuda. Emergencias: 911.{% endblock %}
 {% block estilos_despues %}<link rel="stylesheet" href="{% propio 'portada/portada.css' %}">{% endblock %}
 {% block clase_cuerpo %}con-portada{% endblock %}
 {% block contenido %}
 <main class="pt" id="inicio">
 
-  {% comment %}Arriba. En el teléfono: identidad, aviso, la lluvia de las próximas 24 horas, los botones y los boletines.
-     En el escritorio: identidad, botones y boletines a la izquierda; la lluvia a la derecha (portada.css).{% endcomment %}
+  {% comment %}Primero la acción, después el contexto (1-dic-2026). En el teléfono, en este orden:
+     identidad y aviso, la lluvia medida ahora, los botones, «¿Necesitas ayuda?», los boletines,
+     «¿Quieres ayudar?», los informes y «Quiénes somos». La animación de la lluvia de las próximas
+     horas vive en /clima/ (repo de datos, clima/web/): aquí solo va un enlace. En el escritorio,
+     portada.css reparte los bloques en dos columnas sin cambiar el orden del documento.{% endcomment %}
   <div class="pt-arriba">
 
     <header class="pt-identidad">
@@ -25,47 +28,32 @@
     </aside>
     {% endif %}
 
-    {% comment %}La lluvia de las próximas 24 horas: el mapa del reel del clima, animado en la página con el pronóstico
-       vigente. Lo dibuja el motor del mapa de lluvia (mapa/lluvia-mapa.js, LluviaMapa.reel) y lo monta
-       portada/portada.js cuando la caja se acerca a la pantalla: Leaflet y los datos no se cargan con la página.
-       Si el pronóstico no carga, la caja dice dónde ver la lluvia medida.{% endcomment %}
-    <section class="pt-reel" id="lluvia-24h" aria-labelledby="reel-titulo">
-      <h2 class="pt-h2" id="reel-titulo">Lluvia de las próximas 24 horas</h2>
-      <div class="pt-reel-caja" data-reel data-estado="espera" data-datos="/riesgos/api/clima/lluvia-mapa.json?horas=24"
-           data-islas="{% propio 'portada/islas.json' %}" data-motor="{% propio 'mapa/lluvia-mapa.js' %}" data-estilos="{% propio 'mapa/lluvia-mapa.css' %}"
-           data-leaflet="{% static 'terceros/leaflet/leaflet.js' %}" data-leaflet-estilos="{% static 'terceros/leaflet/leaflet.css' %}">
-        <div class="pt-reel-espera">
-          <p class="pt-reel-cargando">Cargando el mapa de lluvia…</p>
-          <p class="pt-reel-fallo">No pudimos cargar el mapa de lluvia de las próximas 24 horas. La lluvia que miden las estaciones está en <a href="/clima/">el clima en vivo</a>.</p>
-          <noscript><p>El mapa animado de lluvia necesita JavaScript. La lluvia que miden las estaciones está en <a href="/clima/">el clima en vivo</a>.</p></noscript>
-        </div>
+    {# Lo que miden las estaciones ahora: el nivel de cada zona, con palabra y color (portada/ahora.py). Las cifras, a un toque, en /clima/. #}
+    <section class="pt-medido" id="ahora" aria-labelledby="ahora-titulo">
+      <div class="pt-cab">
+        <h2 class="pt-h2" id="ahora-titulo">Lluvia medida ahora</h2>
+        {% if ahora.hora %}<span class="pt-cab-hora">dato de las {{ ahora.hora }}</span>{% endif %}
       </div>
-      <p class="pt-nota pt-reel-nota">Lo calcula un modelo (ECMWF, con datos de Open-Meteo): sirve para ver cuándo llueve. En las islas se queda corto en cuánto. Contorno de las islas: IGM.</p>
-
-      {# Lo que miden las estaciones ahora: solo el nivel de cada zona (portada/ahora.py). Las cifras, a un toque, en /clima/. #}
-      <div class="pt-medido" id="ahora">
-        <div class="pt-cab">
-          <h3 class="pt-h2s" id="ahora-titulo">Lluvia medida ahora</h3>
-          {% if ahora.hora %}<span class="pt-cab-hora">dato de las {{ ahora.hora }}</span>{% endif %}
-        </div>
-        {% if ahora.vacio %}
-        <p class="pt-tarjeta pt-sin">Todavía no hay datos de lluvia de las estaciones. <a href="/clima/">Ver el clima en vivo →</a></p>
-        {% else %}
-        <ul class="pt-zonas" aria-labelledby="ahora-titulo">
-          {% for f in ahora.filas %}
-          <li><a class="pt-zona es-{{ f.estado }}" data-zona="{{ f.id }}" href="/clima/?zona={{ f.id }}">
-            <b>{{ f.nombre }}</b>
-            {% if f.tramos %}
-            <span class="pt-nivel tono-{{ f.tono }}"><span class="pt-barra" aria-hidden="true">{% for k in "1234" %}<i{% if forloop.counter <= f.tramos %} class="si"{% endif %}></i>{% endfor %}</span>{{ f.nivel }}</span>
-            {% else %}
-            <span class="pt-nivel-sin">{{ f.nivel }}</span>
-            {% endif %}
-            {% if f.estado == "viejo" %}<small>dato de las {{ f.hora }}</small>{% endif %}
-          </a></li>
-          {% endfor %}
-        </ul>
-        {% endif %}
-      </div>
+      {% if ahora.vacio %}
+      <p class="pt-tarjeta pt-sin">Las estaciones todavía no han enviado datos de lluvia. <a href="/clima/">Ver el clima en vivo →</a></p>
+      {% else %}
+      <ul class="pt-zonas" aria-labelledby="ahora-titulo">
+        {% for f in ahora.filas %}
+        <li><a class="pt-zona es-{{ f.estado }}" data-zona="{{ f.id }}" href="/clima/?zona={{ f.id }}">
+          <b>{{ f.nombre }}</b>
+          {% if f.tramos %}
+          <span class="pt-nivel tono-{{ f.tono }}"><span class="pt-barra" aria-hidden="true">{% for k in "1234" %}<i{% if forloop.counter <= f.tramos %} class="si"{% endif %}></i>{% endfor %}</span>{{ f.nivel }}{% if f.nivel == "bajo" %}: llueve poco{% endif %}</span>
+          {% elif f.estado == "sin-estaciones" %}
+          <span class="pt-nivel-sin">{{ f.texto }} <span class="pt-ir">Mira el pronóstico →</span></span>
+          {% else %}
+          <span class="pt-nivel-sin">{{ f.nivel }}</span>
+          {% endif %}
+          {% if f.estado == "viejo" %}<small>dato de las {{ f.hora }}</small>{% endif %}
+        </a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <p class="pt-siguiente"><a href="/clima/#cLluviaMapa">Ver cómo viene la lluvia en las próximas horas →</a></p>
     </section>
 
     {# Los botones. El único lleno de la página es «Reportar un punto». Los tres, en mayúsculas y con icono. #}
@@ -86,45 +74,18 @@
         {% endif %}
       </a>
     </div>
-
-    {# Boletines oficiales. data-sos-oficiales con la clase sos-oficiales ya puesta: app.js no pinta otro bloque aquí. #}
-    <section class="pt-boletines sos-oficiales" data-sos-oficiales id="boletines" aria-labelledby="boletines-titulo">
-      <h2 class="pt-h2" id="boletines-titulo">Boletines oficiales</h2>
-      {% if advertencia %}
-      <article class="pt-advertencia" id="advertencia">
-        <p class="pt-etq pt-rojo">INAMHI · advertencia vigente</p>
-        <p class="pt-adv-titulo">{{ advertencia.titulo }}</p>
-        {% if advertencia.hasta_txt %}<p class="pt-adv-vigencia">Vigente hasta el {{ advertencia.hasta_txt }} (hora de Galápagos).</p>
-        {% elif advertencia.emitido_txt %}<p class="pt-adv-vigencia">Emitida el {{ advertencia.emitido_txt }} (hora de Galápagos).</p>{% endif %}
-        {% if advertencia.enlace %}<a class="pt-enlace" href="{{ advertencia.enlace }}" target="_blank" rel="noopener">Ver el documento del INAMHI ↗</a>{% endif %}
-      </article>
-      {% else %}
-      <p class="pt-tarjeta pt-sin">El INAMHI no tiene una advertencia vigente para Galápagos.{% if boletines.inamhi_enlace %} <a href="{{ boletines.inamhi_enlace }}" target="_blank" rel="noopener">Último boletín ↗</a>{% endif %}</p>
-      {% endif %}
-      {% if boletines.tarjetas %}
-      <ul class="pt-docs">
-        {% for d in boletines.tarjetas %}
-        <li class="pt-tarjeta pt-doc">
-          <p class="pt-etq">{{ d.nombre }} · {{ d.que_es }}{% if d.fecha %} · {{ d.fecha }}{% endif %}</p>
-          <p class="pt-doc-titulo">{{ d.titulo }}</p>
-          {% if d.frase %}<p class="pt-doc-frase">{{ d.frase }}</p>{% endif %}
-          {% if d.enlace %}<a class="pt-enlace" href="{{ d.enlace }}" target="_blank" rel="noopener">Ver el documento ↗</a>{% endif %}
-        </li>
-        {% endfor %}
-      </ul>
-      {% endif %}
-      <p class="pt-todos"><a href="{{ boletines.todos }}">Todos los documentos oficiales →</a></p>
-    </section>
   </div>
 
-  <div class="pt-ayudas">
-    {# ¿Necesitas ayuda? Solo lo que existe hoy: el 911, reportar y el mapa. #}
+  <div class="pt-medio">
+    {# ¿Necesitas ayuda? Solo lo que existe hoy: el 911, reportar, el mapa de refugios y salud, y las brigadas de vecinos. #}
     <section class="pt-bloque" id="ayuda" aria-labelledby="necesitas-titulo">
       <h2 class="pt-h2" id="necesitas-titulo">¿Necesitas ayuda?</h2>
       <div class="pt-lista">
         <a class="pt-fila pt-fila-911" href="tel:911"><span><b>Emergencia:</b> llama al 911</span><b class="pt-rojo">911</b></a>
-        <a class="pt-fila" href="/riesgos/reportar/"><span>Avisa en el mapa lo que pasa donde estás. Con una foto y sin crear cuenta.</span><b class="pt-ir">Reportar →</b></a>
-        <a class="pt-fila" href="/riesgos/"><span>Mira en el mapa dónde hay refugios y puntos de ayuda.</span><b class="pt-ir">Mapa →</b></a>
+        <a class="pt-fila" href="/riesgos/reportar/"><span>Avisa de lo que ves: un punto en el mapa, con foto y sin cuenta.</span><b class="pt-ir">Reportar →</b></a>
+        {# La capa «Salud, refugios y seguridad» sale de datos oficiales: dice dónde están, no si están abiertos. #}
+        <a class="pt-fila" href="/riesgos/?capa=puntos_criticos"><span>Refugios, centros de salud y policía en el mapa{% if not refugio_hoy %}<small>El mapa dice dónde están, no si están abiertos. Si necesitas un refugio ahora, llama al 911.</small>{% endif %}</span><b class="pt-ir">Mapa →</b></a>
+        <a class="pt-fila" href="#grupos-whatsapp"><span>¿Necesitas manos o ayuda en tu casa? Escribe a las brigadas de vecinos por WhatsApp.</span><b class="pt-ir">Brigadas →</b></a>
       </div>
 
       {# Situación hoy (admin): solo las líneas vigentes. Sin ninguna, no se ve. #}
@@ -147,10 +108,45 @@
       </div>
     </section>
 
-    {# ¿Quieres ayudar? Primero las organizaciones con canal de donación; el resto, plegado. #}
+    {% comment %}Boletines oficiales: lo último de cada institución que sigue al día (portada/vistas.py, boletines()).
+       Con la marca de oficiales y la clase sos-oficiales ya puestas, app.js no pinta otro bloque aquí.{% endcomment %}
+    <section class="pt-boletines sos-oficiales pt-bloque" data-sos-oficiales id="boletines" aria-labelledby="boletines-titulo">
+      <h2 class="pt-h2" id="boletines-titulo">Boletines oficiales</h2>
+      {% if advertencia %}
+      <article class="pt-advertencia" id="advertencia">
+        <p class="pt-etq pt-rojo">INAMHI · advertencia vigente</p>
+        <p class="pt-adv-titulo">{{ advertencia.titulo }}</p>
+        {% if advertencia.hasta_txt %}<p class="pt-adv-vigencia">Vigente hasta el {{ advertencia.hasta_txt }} (hora de Galápagos).</p>
+        {% elif advertencia.emitido_txt %}<p class="pt-adv-vigencia">Emitida el {{ advertencia.emitido_txt }} (hora de Galápagos).</p>{% endif %}
+        {% if advertencia.enlace %}<a class="pt-enlace" href="{{ advertencia.enlace }}" target="_blank" rel="noopener">Ver el documento del INAMHI ↗</a>{% endif %}
+      </article>
+      {% else %}
+      <p class="pt-tarjeta pt-sin">El INAMHI no tiene una advertencia vigente para Galápagos.{% if boletines.inamhi_enlace %} <a href="{{ boletines.inamhi_enlace }}" target="_blank" rel="noopener">Último boletín ↗</a>{% endif %}</p>
+      {% endif %}
+      {% if boletines.tarjetas %}
+      <ul class="pt-docs">
+        {% for d in boletines.tarjetas %}
+        <li class="pt-tarjeta pt-doc">
+          <p class="pt-etq">{{ d.nombre }}{% if d.fecha %} · {{ d.fecha }}{% endif %}</p>
+          <p class="pt-doc-titulo">{{ d.titulo }}</p>
+          {% if d.frase %}<p class="pt-doc-frase">{{ d.frase }}</p>{% endif %}
+          {% if d.enlace %}<a class="pt-enlace" href="{{ d.enlace }}" target="_blank" rel="noopener">Ver el documento ↗</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <p class="pt-todos"><a href="{{ boletines.todos }}">Todos los boletines →</a></p>
+    </section>
+  </div>
+
+  <div class="pt-abajo">
+    {# ¿Quieres ayudar? Primero ubicar fotos (desde el teléfono, ya), luego las organizaciones con canal de donación y las brigadas. #}
     <section class="pt-bloque" id="quieres-ayudar" aria-labelledby="quieres-titulo">
       <h2 class="pt-h2" id="quieres-titulo">¿Quieres ayudar?</h2>
-      <p class="pt-texto"><b>No mandes cosas desde el continente.</b> Ponen en riesgo la bioseguridad de las islas y saturan el transporte y la entrega de la ayuda. Mejor dona dinero a organizaciones donde se puede saber en qué se usa.</p>
+      <div class="pt-lista">
+        <a class="pt-fila" href="/riesgos/ubicar/"><span>¿Reconoces estos lugares? Ayúdanos a ubicar fotos desde tu teléfono.{% if por_ubicar %}<small>{% if por_ubicar == 1 %}Una foto espera{% else %}{{ por_ubicar }} fotos esperan{% endif %} su lugar en el mapa</small>{% endif %}</span><b class="pt-ir">Ubicar →</b></a>
+      </div>
+      <p class="pt-texto"><b>No mandes cosas desde el continente.</b> Ponen en riesgo la bioseguridad de las islas y saturan el transporte. Mejor dona dinero a organizaciones que puedan mostrar en qué se usa.</p>
       <div class="pt-lista" id="organizaciones">
         {% for o in con_donar %}
         <div class="pt-fila pt-donar">
@@ -167,7 +163,7 @@
         {% if mascotas %}
         <details class="pt-plegado" id="mascotas">
           <summary>Ayuda para mascotas ({{ mascotas|length }})</summary>
-          <p class="pt-nota">Los perros y gatos de las familias damnificadas también lo perdieron todo. Se necesita alimento, collares, correas, transportadoras, toallas y dinero. Estas organizaciones de Santa Cruz los atienden; los datos de donación los compartieron ellas mismas.</p>
+          <p class="pt-nota">Los perros y gatos de las familias damnificadas también lo perdieron todo. Hace falta alimento, collares, correas, transportadoras, toallas y dinero. Estas organizaciones de Santa Cruz los cuidan, y los datos para donar nos los pasaron ellas mismas.</p>
           <ul class="pt-orgs">{% for o in mascotas %}{% include "portada/organizacion.html" %}{% endfor %}</ul>
         </details>
         {% endif %}
@@ -184,42 +180,41 @@
         {% endfor %}
       </ul>
     </section>
-  </div>
 
-  {# Informes y mapas en PDF: el índice que publica sosgalapagos-datos en /srv/sosgalapagos-descargas. #}
-  <div class="pt-abajo">
-    <section class="pt-seccion" id="informes" aria-labelledby="informes-titulo">
-      <h2 class="pt-h2" id="informes-titulo">Informes y mapas en PDF</h2>
-      {% if informes %}
-      <ul class="pt-lista">
-        {% for i in informes %}
-        <li><a class="pt-fila" href="{{ informes_url }}{{ i.archivo }}" target="_blank" rel="noopener"><span>{{ i.titulo }}<small>{{ i.fecha_txt }}{% if i.paginas %} · {{ i.paginas }} pág.{% endif %}{% if i.tamano %} · {{ i.tamano }}{% endif %}</small></span><b class="pt-ir">PDF ↓</b></a></li>
-        {% endfor %}
-      </ul>
-      {% if informes_resto %}
-      <details class="pt-plegado pt-todos-informes">
-        <summary>Ver todos ({{ informes_total }})</summary>
+    <div class="pt-final">
+      {# Informes y mapas en PDF: el índice que publica sosgalapagos-datos en /srv/sosgalapagos-descargas. #}
+      <section class="pt-seccion" id="informes" aria-labelledby="informes-titulo">
+        <h2 class="pt-h2" id="informes-titulo">Informes y mapas en PDF</h2>
+        {% if informes %}
         <ul class="pt-lista">
-          {% for i in informes_resto %}
-          <li><a class="pt-fila" href="{{ informes_url }}{{ i.archivo }}" target="_blank" rel="noopener"><span>{{ i.titulo }}<small>{{ i.fecha_txt }}</small></span><b class="pt-ir">PDF ↓</b></a></li>
+          {% for i in informes %}
+          <li><a class="pt-fila" href="{{ informes_url }}{{ i.archivo }}" target="_blank" rel="noopener"><span>{{ i.titulo }}<small>{{ i.fecha_txt }}{% if i.paginas %} · {{ i.paginas }} pág.{% endif %}{% if i.tamano %} · {{ i.tamano }}{% endif %}</small></span><b class="pt-ir">PDF ↓</b></a></li>
           {% endfor %}
         </ul>
-      </details>
-      {% endif %}
-      {% else %}
-      <p class="pt-tarjeta pt-sin">Todavía no hay informes publicados aquí. Mientras tanto, puedes <a href="/riesgos/descargas/">descargar las capas de riesgo una por una</a>.</p>
-      {% endif %}
-    </section>
+        {% if informes_resto %}
+        <details class="pt-plegado pt-todos-informes">
+          <summary>Ver todos ({{ informes_total }})</summary>
+          <ul class="pt-lista">
+            {% for i in informes_resto %}
+            <li><a class="pt-fila" href="{{ informes_url }}{{ i.archivo }}" target="_blank" rel="noopener"><span>{{ i.titulo }}<small>{{ i.fecha_txt }}</small></span><b class="pt-ir">PDF ↓</b></a></li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+        {% else %}
+        <p class="pt-tarjeta pt-sin">Todavía no hay informes publicados aquí. Mientras tanto, puedes <a href="/riesgos/descargas/">descargar las capas de riesgo una por una</a>.</p>
+        {% endif %}
+      </section>
 
-    <section class="pt-seccion" id="mas" aria-labelledby="mas-titulo">
-      <h2 class="pt-h2" id="mas-titulo">Más en el sitio</h2>
-      <nav class="pt-pildoras" aria-label="Más secciones">
-        {% for m in cont.MAS %}<a href="{{ m.ruta }}">{{ m.nombre }}</a>{% endfor %}
-      </nav>
-    </section>
+      {# Quiénes somos: qué es SOS Galápagos y qué no es. El correo es el de la privacidad (PRIVACIDAD_CORREO). #}
+      <section class="pt-seccion" id="quienes" aria-labelledby="quienes-titulo">
+        <h2 class="pt-h2" id="quienes-titulo">Quiénes somos</h2>
+        <p class="pt-texto">SOS Galápagos junta lo que ven los vecinos, la lluvia que miden las estaciones y lo que publican las instituciones. Lo hacemos desde la USFQ Galápagos, con voluntarios. No somos el 911 ni el COE.</p>
+        <p class="pt-texto">Prensa e instituciones: escríbenos a <a href="mailto:{{ correo }}">{{ correo }}</a>.</p>
+      </section>
+    </div>
   </div>
 
   {% include "parciales/firma.html" %}
 </main>
 {% endblock %}
-{% block guiones %}<script src="{% propio 'portada/portada.js' %}" defer></script>{% endblock %}

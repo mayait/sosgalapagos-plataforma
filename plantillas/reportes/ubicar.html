@@ -19,7 +19,7 @@
     {% if item.estado == "revision" %}<p class="form-error">En revisión de coordinación: {{ item.motivo_revision|default:"sin motivo" }}. No se ve en la lista pública.</p>{% endif %}
 
     <h1 class="form-titulo">¿Dónde fue?</h1>
-    <p class="form-ayuda">Mueve el mapa hasta que el pin quede donde se tomó la foto.{% if item.pista %} El texto nombra {{ item.pista.nombre }}: el mapa arranca ahí.{% endif %}</p>
+    <p class="form-ayuda">Mueve el mapa hasta que el pin quede donde se tomó la foto.{% if item.pista %} El mensaje menciona {{ item.pista.nombre }}: el mapa empieza ahí.{% endif %}</p>
     <div class="mini-mapa ubicar-mapa">
       <div id="mini-mapa"></div>
       <svg class="mini-pin" viewBox="0 0 30 40"><path d="M15 1C7 1 1 7 1 15c0 10 14 24 14 24s14-14 14-24C29 7 23 1 15 1z" fill="#e11b22" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="5" fill="#fff"/></svg>

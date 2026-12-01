@@ -121,7 +121,7 @@
     }
     ul.innerHTML = resultados.length
       ? resultados.map((r, i) => `<li role="option" data-i="${i}"><span>${x(r.nombre)}</span><small>${x(r.tipo)}${r.detalle ? ' · ' + x(r.detalle) : ''}</small></li>`).join('')
-      : '<li class="vacio">Sin resultados. Prueba con otro nombre o con coordenadas (lat, lon).</li>';
+      : '<li class="vacio">No encontramos ese lugar. Prueba con otro nombre o con coordenadas (lat, lon).</li>';
     ul.hidden = false;
   }
 
@@ -272,7 +272,7 @@
   }
 
   function agregar(lat, lng, nombre) {
-    if (mios.length >= MAXIMO) { window.alert(`Máximo ${MAXIMO} puntos. Borra alguno o expórtalos.`); return; }
+    if (mios.length >= MAXIMO) { window.alert(`Puedes guardar hasta ${MAXIMO} puntos. Para guardar otro, borra alguno (antes puedes exportarlos).`); return; }
     const p = limpiar({ lat: +(+lat).toFixed(6), lng: +(+lng).toFixed(6), nombre: nombre || '' });
     if (!p) return;
     mios.push(p);
