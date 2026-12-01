@@ -50,6 +50,15 @@ class Command(BaseCommand):
             if not vale and aplicar:
                 reglas.guardar_sin_ubicar(item, f"filtro: {porque}")
 
+        # El mismo texto de la misma ráfaga (varias fotos): se pide ubicar uno solo.
+        vivos = [i for i, _, _ in quedan]
+        for repetido, original in reglas.repetidos(vivos):
+            fila = next(f for f in quedan if f[0] is repetido)
+            quedan.remove(fila)
+            salen.append((repetido, f"repetido de {original.id_publico}", fila[2]))
+            if aplicar:
+                reglas.guardar_sin_ubicar(repetido, f"filtro: repetido de {original.id_publico}")
+
         def cuenta(lista, estado, solo_publicos=False):
             return sum(1 for i, _, antes in lista if antes == estado and (not solo_publicos or i.pk in publicos))
 

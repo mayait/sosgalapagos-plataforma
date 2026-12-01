@@ -124,16 +124,20 @@ RIESGO = re.compile(
     r"(?<![a-z])danad|(?<![a-z])danos?(?![a-z])|destrui|destroz|se llevo|arrastr|"
     r"via (cerrada|cortada|bloqueada)|cortad[oa]|bloquead|no se puede pasar|no hay paso|intransitable|"
     r"cable|poste|agua (en|hasta|por|llega|entra|sube|corre|baja)|lodo|"
-    r"alcantarill|desague|cuneta|socavon|evacu|refugio|acopio"
+    r"alcantarill|desague|cuneta|socavon|achique|evacu|refugio|acopio"
 )
 # Un lugar que se puede buscar en el mapa (además de un barrio del diccionario, que da la pista).
 LUGAR = re.compile(
     r"(?<![a-z])(calle|av\.?|avenida|sector|barrio|esquina|frente a|junto a|cerca de|al lado de|detras de|"
     r"via a|camino a|puente|escuela|colegio|parque|muelle|mercado|terminal|iglesia|cancha|hospital|"
+    r"callejon|pasaje|farmacia|almacen|tienda|hotel|restaurante|panaderia|gasolinera|subcentro|"
     r"encanada (de|del)|quebrada (de|del)|cascada|entrada (de|a|al))(?![a-z])"
 )
 # Lo que dice que ya pasó o que está bien no se pide ubicar, aunque nombre una quebrada.
 CALMA = re.compile(r"tranquil|cero nervio|no se (ponga|pongan|preocupe)|ya (bajo|paso|no hay|esta desviad)|todo bien|\?")
+# Una foto cuyo texto solo habla de la lluvia («Santa Rosa full lluvia», «está cayendo muy fuerte»)
+# muestra el tiempo, no un riesgo en un lugar: no se pide ubicar (Julián, 1-dic-2026).
+LLUVIA = re.compile(r"llov|llue|lluvi|garua|aguacero|chubasco|cayendo|viento|nublad")
 MUESTRA_MINIMA = 0.5   # la foto muestra la emergencia (pregunta «muestra» de la ingesta), PRELIMINAR
 RIESGO_MINIMO = 0.6    # el texto sin foto es muy relevante (pregunta «riesgo» de la ingesta), PRELIMINAR
 
@@ -163,6 +167,9 @@ def vale_ubicar(*, texto, tiene_foto, clasificacion=None, pista=None):
         muestra = clasificacion.get("muestra")
         if isinstance(muestra, (int, float)) and muestra < MUESTRA_MINIMA:
             return False, "la foto no muestra un riesgo"
+        t = _sin_tildes(texto)
+        if LLUVIA.search(t) and not RIESGO.search(t):
+            return False, "la foto es de la lluvia en general"
         return True, ""
     t = _sin_tildes(texto)
     if len(t) < 15 or not revela_riesgo(t):
@@ -173,6 +180,24 @@ def vale_ubicar(*, texto, tiene_foto, clasificacion=None, pista=None):
     if isinstance(riesgo, (int, float)) and riesgo < RIESGO_MINIMO:
         return False, "solo texto, poco relevante según el clasificador"
     return True, ""
+
+
+def repetidos(items, minutos=30):
+    """[(repetido, original)]: el mismo texto de la misma ráfaga subido varias veces (una foto por mensaje).
+
+    Se pide ubicar uno solo: el primero. Solo cuenta un texto con al menos 10 letras.
+    """
+    vistos, salida = {}, []
+    for item in sorted(items, key=lambda i: i.visto_en):
+        clave = " ".join(_sin_tildes(item.texto).split())
+        if len(clave) < 10:
+            continue
+        original = vistos.get(clave)
+        if original and (item.visto_en - original.visto_en) <= timedelta(minutes=minutos):
+            salida.append((item, original))
+        else:
+            vistos[clave] = item
+    return salida
 
 
 def guardar_sin_ubicar(item, motivo):

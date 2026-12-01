@@ -191,3 +191,33 @@ def prueba_la_cuenta_separa_fotos_de_avisos(client):
     pagina = client.get("/riesgos/ubicar/")
     assert pagina.context["total"] == 2 and pagina.context["total_fotos"] == 1 and pagina.context["total_textos"] == 1
     assert "1 foto y 1 aviso sin foto" in pagina.content.decode()
+
+
+def prueba_foto_de_la_lluvia_en_general_se_guarda(client):
+    r = subir(client, foto=foto(), texto="Santa Rosa full lluvia", clasificacion='{"muestra": 0.9}')
+    assert r.json()["destino"] == "guardada"
+
+
+def prueba_negocio_o_callejon_cuentan_como_lugar(client):
+    r = subir(client, texto="Callejón cuatro está inundado, lodo purito")
+    assert r.json()["destino"] == "ubicar"
+
+
+def prueba_el_mismo_texto_de_una_rafaga_se_pide_ubicar_una_vez():
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    ahora = timezone.now()
+    primero = PorUbicar.objects.create(visto_en=ahora, texto="Precaución, se desbordó la encañada del Carmen")
+    segundo = PorUbicar.objects.create(visto_en=ahora + timedelta(minutes=1), texto="Precaución, se desbordó la encañada del Carmen")
+    call_command("ubicar_depurar", "--aplicar", stdout=StringIO())
+    primero.refresh_from_db(); segundo.refresh_from_db()
+    assert primero.estado == EstadoUbicar.PENDIENTE and segundo.estado == EstadoUbicar.DESCARTADO
+    assert primero.id_publico in segundo.motivo_revision
+
+
+def prueba_el_mismo_texto_con_otra_foto_se_guarda_al_llegar(client):
+    subir(client, foto=foto(), texto="Precaución, se desbordó la encañada del Carmen")
+    r = subir(client, id_origen="wa:segunda0123456789", foto=foto("tomato"), texto="Precaución, se desbordó la encañada del Carmen")
+    assert r.json()["destino"] == "guardada"
