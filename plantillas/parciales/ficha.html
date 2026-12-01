@@ -44,9 +44,15 @@
   </div>
   {% if r.fuente == "coordinador" or r.fuente == "institucion" or r.fuente == "comunitario" %}<p class="ficha-oculto">{% if r.fuente == "coordinador" %}Lo publicó la coordinación{% elif r.fuente == "institucion" %}Lo publicó una institución{% else %}Viene del informe de un barrio{% endif %}: si avisas que ya no está, coordinación lo revisa antes de quitarlo.</p>{% endif %}
   {% endif %}
+  {% if r.fuente != "anterior" and not r.irrelevante %}
+  {# Cualquiera puede decir dónde fue de verdad o que no sirve. Cambia para todos con coordinación o con varias personas (reglas.py). #}
+  <div class="ficha-corregir">
+    <button type="button" class="boton" data-corregir-ubicacion="{{ r.id_publico }}" data-lon="{{ r.punto.x|stringformat:'f' }}" data-lat="{{ r.punto.y|stringformat:'f' }}">Corregir ubicación<small>{% if request.user.is_staff %}Se mueve al momento{% else %}Ponlo donde de verdad fue{% endif %}</small></button>
+    <button type="button" class="boton" hx-post="{% url 'reportes:reporte_irrelevante' r.id_publico %}" hx-target="#detalle">Irrelevante<small>{% if r.tipo.clase == "riesgo" %}No muestra un riesgo{% else %}No sirve en el mapa{% endif %}</small></button>
+  </div>
+  {% endif %}
   {% if request.user.is_staff %}
   <div class="ficha-coordinacion">
-    <button type="button" class="boton" data-corregir-ubicacion="{{ r.id_publico }}" data-lon="{{ r.punto.x|stringformat:'f' }}" data-lat="{{ r.punto.y|stringformat:'f' }}">Corregir ubicación<small>Solo coordinación</small></button>
     <a class="boton" href="{% url 'admin:reportes_reporte_change' r.pk %}" target="_blank" rel="noopener">Editar todo en el admin<small>Título, nota, tipo, documentos</small></a>
   </div>
   {% endif %}

@@ -220,6 +220,10 @@ MARCAS_IRRELEVANTE = 3
 MARCAS_POR_RED = 2
 LIMITE_MARCAS_HORA = 30         # marcas por teléfono y hora
 LIMITE_MARCAS_RED_HORA = 120    # marcas por red y hora
+# Un punto del mapa se mueve cuando CORREGIR_COINCIDENCIAS teléfonos distintos lo ponen a menos de
+# CORREGIR_METROS entre sí (queda en el medio de esas propuestas), o en cuanto lo mueve coordinación.
+CORREGIR_COINCIDENCIAS = 3
+CORREGIR_METROS = 50
 
 # Dirección pública del sitio, para los enlaces que se mandan por WhatsApp y en los avisos.
 SITIO_URL = entorno("SITIO_URL", "http://localhost:8000" if DEBUG else "https://sosgalapagos.org")

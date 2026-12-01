@@ -497,18 +497,75 @@ def _reporte_simple():
     return Reporte.objects.create(tipo=TipoRiesgo.objects.get(codigo="agua_via"), punto=Point(-90.3145, -0.7435, srid=4326))
 
 
-def prueba_solo_coordinacion_corrige_la_ubicacion(client, admin_client):
+def prueba_coordinacion_corrige_la_ubicacion_al_momento_sin_pisar_el_original(client, admin_client):
     from django.contrib.admin.models import LogEntry
 
     r = _reporte_simple()
-    assert "Corregir ubicación" not in client.get(f"/riesgos/r/{r.id_publico}/").content.decode()
-    assert client.post(f"/riesgos/r/{r.id_publico}/mover/", {"lat": "-0.7400", "lon": "-90.3100"}).status_code == 404
-    assert "Corregir ubicación" in admin_client.get(f"/riesgos/r/{r.id_publico}/").content.decode()
+    assert "Corregir ubicación" in client.get(f"/riesgos/r/{r.id_publico}/").content.decode()  # ahora lo ve cualquiera
     resp = admin_client.post(f"/riesgos/r/{r.id_publico}/mover/", {"lat": "-0.740000", "lon": "-90.310000"})
     assert resp.status_code == 200 and "Ubicación corregida" in resp.content.decode()
     r.refresh_from_db()
     assert (round(r.punto.y, 6), round(r.punto.x, 6)) == (-0.74, -90.31)
+    assert (round(r.punto_original.y, 6), round(r.punto_original.x, 6)) == (-0.7435, -90.3145)
     assert LogEntry.objects.filter(object_id=str(r.pk), change_message__contains="-0.743500, -90.314500").exists()
+    from reportes import reglas
+
+    assert reglas.volver_al_punto_original(r)
+    r.refresh_from_db()
+    assert (round(r.punto.y, 6), round(r.punto.x, 6)) == (-0.7435, -90.3145) and r.punto_original is None
+
+
+def _otro(ip):
+    from django.test import Client
+
+    return Client(HTTP_CF_CONNECTING_IP=ip)
+
+
+def prueba_una_persona_no_mueve_un_punto_tres_que_coinciden_si(client):
+    r = _reporte_simple()
+    resp = _otro("10.0.0.1").post(f"/riesgos/r/{r.id_publico}/mover/", {"lat": "-0.740000", "lon": "-90.310000"})
+    assert resp.status_code == 200 and "2 personas más" in resp.content.decode()
+    r.refresh_from_db()
+    assert round(r.punto.y, 4) == -0.7435  # no se movió
+    _otro("10.0.0.2").post(f"/riesgos/r/{r.id_publico}/mover/", {"lat": "-0.740200", "lon": "-90.310000"})  # a 22 m
+    _otro("10.0.0.3").post(f"/riesgos/r/{r.id_publico}/mover/", {"lat": "-0.739800", "lon": "-90.310000"})
+    r.refresh_from_db()
+    assert round(r.punto.y, 4) == -0.74 and round(r.punto_original.y, 4) == -0.7435  # en el medio; el original queda
+
+
+def prueba_propuestas_lejanas_no_coinciden(client):
+    r = _reporte_simple()
+    for i, lat in enumerate(("-0.740000", "-0.742000", "-0.738000")):  # a más de 200 m entre sí
+        _otro(f"10.0.1.{i}").post(f"/riesgos/r/{r.id_publico}/mover/", {"lat": lat, "lon": "-90.310000"})
+    r.refresh_from_db()
+    assert r.punto_original is None
+
+
+def prueba_irrelevante_saca_el_punto_del_mapa_con_tres_y_se_devuelve(client):
+    from reportes import reglas
+    from reportes.models import Reporte as R
+
+    r = _reporte_simple()
+    for i in range(2):
+        _otro(f"10.0.2.{i}").post(f"/riesgos/r/{r.id_publico}/irrelevante/")
+    assert R.objects.vivos().filter(pk=r.pk).exists()
+    resp = _otro("10.0.2.9").post(f"/riesgos/r/{r.id_publico}/irrelevante/")
+    assert "sale del mapa" in resp.content.decode()
+    assert not R.objects.vivos().filter(pk=r.pk).exists() and not R.objects.del_mapa().filter(pk=r.pk).exists()
+    r.refresh_from_db()
+    assert reglas.devolver_al_mapa(r) and R.objects.vivos().filter(pk=r.pk).exists()
+    _otro("10.0.2.10").post(f"/riesgos/r/{r.id_publico}/irrelevante/")  # las marcas viejas ya no cuentan
+    assert R.objects.vivos().filter(pk=r.pk).exists()
+
+
+def prueba_un_punto_de_coordinacion_no_lo_saca_el_publico(client):
+    from reportes.models import Reporte as R
+
+    r = _reporte_simple()
+    R.objects.filter(pk=r.pk).update(fuente="coordinador")
+    for i in range(4):
+        resp = _otro(f"10.0.3.{i}").post(f"/riesgos/r/{r.id_publico}/irrelevante/")
+    assert "lo revisamos" in resp.content.decode() and R.objects.vivos().filter(pk=r.pk).exists()
 
 
 def prueba_no_se_mueve_fuera_de_galapagos(admin_client):

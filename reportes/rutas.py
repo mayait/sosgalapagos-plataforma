@@ -25,6 +25,7 @@ urlpatterns = [
     path("r/<str:id_publico>/", vistas.ficha, name="ficha"),
     path("r/<str:id_publico>/confirmar/", vistas.confirmar, name="confirmar"),
     path("r/<str:id_publico>/mover/", vistas.mover, name="mover"),
+    path("r/<str:id_publico>/irrelevante/", vistas.reporte_irrelevante, name="reporte_irrelevante"),
     path("documento/<int:pk>/", vistas.documento, name="documento"),
     path("oficial/<int:pk>/", vistas.oficial, name="oficial"),
     path("oficial/<int:pk>/archivo/", vistas.oficial_archivo, name="oficial_archivo"),
