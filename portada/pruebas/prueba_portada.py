@@ -21,7 +21,7 @@ def prueba_la_portada_responde_en_la_raiz(client):
                   'href="tel:911"', "Reportar un punto", "Ver el mapa de riesgos", "Ver el clima en vivo", "¿Necesitas ayuda?", "Apoyo ante violencia", "¿Quieres ayudar?",
                   "No mandes cosas desde el continente", "Boletines oficiales", "Todos los documentos oficiales", "Clima completo", "Línea del tiempo",
                   "Lluvia y viento", "Descargar capas", 'id="informes"', 'id="organizaciones"', 'id="mascotas"', 'id="ayuda"', 'id="grupos-whatsapp"',
-                  "Magma Galápagos", "/privacidad", "Refugios y puntos de ayuda en el mapa"):
+                  "Magma Galápagos", "/privacidad", "Mira en el mapa dónde hay refugios y puntos de ayuda."):
         assert texto in pagina, texto
     assert "albergue" not in pagina.lower()
     # Un solo botón lleno: el rojo de «Reportar un punto».
@@ -262,8 +262,8 @@ def prueba_los_tres_botones_van_en_mayusculas_y_con_icono(client):
 def prueba_los_titulos_de_seccion_miden_lo_mismo(client):
     pagina = client.get("/").content.decode()
     for titulo in ('<h2 class="pt-h2" id="necesitas-titulo">¿Necesitas ayuda?</h2>', '<h2 class="pt-h2" id="boletines-titulo">Boletines oficiales</h2>',
-                   '<h3 class="pt-h2 pt-h2-dentro" id="grupos-whatsapp">Únete a una brigada</h3>', '<h2 class="pt-h2" id="informes-titulo">Informes</h2>',
-                   '<h2 class="pt-h2" id="mas-titulo">Más</h2>', '<h2 class="pt-h2" id="quieres-titulo">¿Quieres ayudar?</h2>'):
+                   '<h3 class="pt-h2 pt-h2-dentro" id="grupos-whatsapp">Únete a una brigada</h3>', '<h2 class="pt-h2" id="informes-titulo">Informes y mapas en PDF</h2>',
+                   '<h2 class="pt-h2" id="mas-titulo">Más en el sitio</h2>', '<h2 class="pt-h2" id="quieres-titulo">¿Quieres ayudar?</h2>'):
         assert titulo in pagina, titulo
 
 
