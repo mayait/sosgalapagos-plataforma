@@ -193,8 +193,15 @@ def prueba_la_cuenta_separa_fotos_de_avisos(client):
     assert "1 foto y 1 aviso sin foto" in pagina.content.decode()
 
 
-def prueba_foto_de_la_lluvia_en_general_se_guarda(client):
-    r = subir(client, foto=foto(), texto="Santa Rosa full lluvia", clasificacion='{"muestra": 0.9}')
+@pytest.mark.parametrize("texto", ["Santa Rosa full lluvia", "Si Parte alta", "", "Vecinos tengo ropa para regalar", "les pido su ayuda"])
+def prueba_con_foto_entra_aunque_el_texto_sea_vago(client, texto):
+    # Julián, 1-dic-2026: «casi todos los que tenían foto sí eran relevantes». Ante la duda con foto, entra.
+    r = subir(client, foto=foto(), texto=texto, clasificacion='{"muestra": 0.6}')
+    assert r.json()["destino"] == "ubicar"
+
+
+def prueba_foto_sin_nada_que_ubicar_se_guarda(client):
+    r = subir(client, foto=foto(), texto="", clasificacion='{"muestra": 0.1}')
     assert r.json()["destino"] == "guardada"
 
 
@@ -223,7 +230,38 @@ def prueba_el_mismo_texto_con_otra_foto_se_guarda_al_llegar(client):
     assert r.json()["destino"] == "guardada"
 
 
-@pytest.mark.parametrize("texto", ["Vecinos tengo ropa para regalar", "Por favor ayuden con información de este tanque, se perdió", "Ubicación simulada"])
-def prueba_foto_de_un_pedido_o_una_oferta_se_guarda(client, texto):
-    r = subir(client, foto=foto(), texto=texto, clasificacion='{"muestra": 0.9}')
-    assert r.json()["destino"] == "guardada"
+@pytest.mark.parametrize("texto", [
+    "Buenas tardes desde el sábado k fue la 2 inundación no dan agua en calle E entre Duncan y Pinzón",
+    "Vecinos queridos, les pido su ayuda con el corazón. En la inundación, la corriente arrastró todo",
+])
+def prueba_quejas_y_pedidos_de_ayuda_no_se_piden_ubicar(client, texto):
+    assert subir(client, texto=texto).json()["destino"] == "guardada"
+    # Con foto, el texto no la saca.
+    assert subir(client, id_origen="wa:conFoto0123456789", foto=foto(), texto=texto, clasificacion='{"muestra": 0.9}').json()["destino"] == "ubicar"
+
+
+def prueba_reconsiderar_devuelve_las_fotos_y_no_lo_retirado_a_mano():
+    from io import StringIO
+
+    from django.core.files.base import ContentFile
+    from django.core.management import call_command
+
+    from reportes import reglas
+
+    def con_foto(texto, motivo):
+        item = PorUbicar(visto_en=timezone.now(), texto=texto, clasificacion={"muestra": 0.7})
+        item.foto.save("f.jpg", ContentFile(foto().read()), save=False)
+        item.save()
+        reglas.guardar_sin_ubicar(item, motivo)
+        return item
+
+    lluvia = con_foto("Santa Rosa full lluvia", "filtro: la foto es de la lluvia en general")
+    a_mano = con_foto("Si Parte alta", "retirada por coordinación (Julián, 1-dic)")
+    repetida = con_foto("Pasaje 4 inundado", "filtro: repetido de abc")
+    texto = PorUbicar.objects.create(visto_en=timezone.now(), texto="Acaba de parar la lluvia en Santa Rosa")
+    reglas.guardar_sin_ubicar(texto, "filtro: solo texto, sin un riesgo concreto")
+    call_command("ubicar_depurar", "--reconsiderar", "--aplicar", stdout=StringIO())
+    for item in (lluvia, a_mano, repetida, texto):
+        item.refresh_from_db()
+    assert lluvia.estado == EstadoUbicar.PENDIENTE
+    assert a_mano.estado == repetida.estado == texto.estado == EstadoUbicar.DESCARTADO

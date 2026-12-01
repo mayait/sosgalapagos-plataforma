@@ -322,3 +322,12 @@ def prueba_las_rafagas_van_de_la_mas_nueva_a_la_mas_antigua_entre_grupos(tmp_pat
     clasificador = ClasificadorFalso()
     I.procesar({}, grupos, tmp_path, ahora=AHORA, desde_h=48, limite=1, plataforma=PlataformaFalsa(), clasificador=clasificador)
     assert clasificador.textos == ["agua en la quebrada nueva"]  # el segundo grupo no espera a que se acabe el primero
+
+
+def prueba_foto_con_texto_vago_se_sube(tmp_path):
+    # Julián, 1-dic-2026: con foto entra por defecto, aunque el texto no diga nada.
+    foto = msg(1, "image", hace_min=60)
+    armar(tmp_path, [foto, msg(2, "text", "Si, parte alta", hace_min=59)], adjuntos=[foto])
+    plataforma = PlataformaFalsa()
+    cuentas = correr(tmp_path, plataforma=plataforma, clasificador=ClasificadorFalso())
+    assert cuentas["ubicar"] == 1 and len(plataforma.subidos) == 1

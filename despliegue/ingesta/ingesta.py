@@ -72,7 +72,8 @@ TIPOS_PROCESADOS = {"text", "chat", "image", "video", "location"}
 
 # Umbrales del clasificador (PRELIMINARES: se ajustan mirando casos reales).
 UMBRAL = {
-    "relevante": 0.5,      # el texto o la foto muestran algo de la emergencia en un lugar
+    "relevante": 0.5,      # el texto muestra algo de la emergencia en un lugar
+    "muestra": 0.3,        # con foto, entra salvo que claramente no muestre nada (igual que reglas.MUESTRA_MINIMA)
     "persona": 0.35,       # persona identificable en primer plano → revisión
     "menor": 0.2,          # un menor, aunque sea de lejos → revisión
     "documento": 0.4,      # documento, cédula, pantalla o placa legible → revisión
@@ -460,7 +461,7 @@ P_RIESGO = ("¿`texto` describe un riesgo o un daño físico concreto en un luga
             "en general, de algo que ya pasó y está bien, o si es una pregunta.")
 P_NOMBRE = "En `texto`, ¿«{}» es el nombre o el apodo de una persona (no un lugar, una calle, un barrio, una institución ni una palabra común)?"
 P_QUEDAN = "¿`texto` todavía nombra a una persona concreta por su nombre o apellido? «[nombre oculto]» no cuenta: ya está oculto."
-P_MUESTRA = ("¿La foto `foto` muestra una situación de la emergencia en un lugar: agua acumulada o corriendo, inundación, quebrada crecida, "
+P_MUESTRA = ("¿La foto `foto` muestra una situación de la emergencia en un lugar: lluvia, agua acumulada o corriendo, inundación, quebrada crecida, "
              "lodo, vía dañada o cortada, deslizamiento, árbol o cable caído, daños, o un sitio de ayuda o acopio?")
 P_PERSONA = "¿En `foto` aparece al menos una persona identificable: con la cara visible y lo bastante grande o nítida como para reconocerla?"
 P_MENOR = "¿En `foto` aparece un niño, una niña o un adolescente, aunque sea de lejos o de espaldas?"
@@ -689,7 +690,9 @@ def clasificar_rafaga(rafaga, carpeta_chat, ubicaciones, clasificador, conocidos
                           "clasif": {k: info.get(k) for k in ("muestra", "persona", "menor", "documento")}, "archivo": archivo})
 
     relevancia = max([info_texto["relevante"]] + [e["muestra"] or 0 for e in elementos])
-    if relevancia < UMBRAL["relevante"]:
+    # Con foto entra por defecto (Julián, 1-dic-2026); una foto que no se pudo revisar va a revisión.
+    foto_que_vale = any(e["muestra"] is None or e["muestra"] >= UMBRAL["muestra"] for e in elementos)
+    if not foto_que_vale and info_texto["relevante"] < UMBRAL["relevante"]:
         return "ruido", []
     if not elementos:
         if not info_texto["texto"]:
