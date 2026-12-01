@@ -273,6 +273,22 @@ def prueba_el_informe_se_llama_linea_del_tiempo(client):
 
 
 @pytest.mark.django_db
+def prueba_la_linea_del_tiempo_se_busca_se_filtra_y_se_comparte(client):
+    html = client.get("/riesgos/informe/").content.decode()
+    # Buscar por palabra, dejar solo lo que sigue en el mapa y quitar los filtros de un toque.
+    assert 'id="f-buscar"' in html and 'id="f-vigentes"' in html and "Solo lo que sigue en el mapa" in html and 'id="f-quitar"' in html
+    # El resultado se anuncia y, si no carga, se dice.
+    assert 'id="resultado" aria-live="polite"' in html and 'id="aviso-carga"' in html
+    assert 'id="cifra-ahora"' in html and "Siguen en el mapa" in html
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[2] / "estaticos" / "mapa" / "informe.js").read_text()
+    assert "Sigue en el mapa hasta" in js and "Ya salió del mapa" in js and "Ver en el mapa" in js
+    assert "data-compartir-dia" in js and "no es información oficial" in js   # lo que sale de la página lo dice
+    assert "zona segura" not in js and "zona segura" not in html
+    assert "Sin reportes activos" in js
+
+
+@pytest.mark.django_db
 def prueba_el_mapa_ofrece_ver_como_lista(client):
     # La lista es la línea del tiempo, en el menú del sitio (antes, una píldora «Ver como lista»).
     html = client.get("/riesgos/").content.decode()

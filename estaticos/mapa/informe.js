@@ -12,7 +12,12 @@
    oficiales, noticias e informes. Un suceso puede ser de una zona o de todo Galápagos.
 
    La lluvia no se dibuja (decisión de Julián, 21-nov-2026): solo deja un hito, «Llovió X mm»,
-   los días de lluvia fuerte, con la serie por hora que publica /clima para la estación de la isla. */
+   los días de lluvia fuerte, con la serie por hora que publica /clima para la estación de la isla.
+
+   Cada reporte de este mapa dice si sigue en el mapa (hasta cuándo) o si ya salió. Se puede buscar
+   por palabra (sin importar tildes), dejar solo lo que sigue en el mapa y compartir un día: los
+   filtros viajan en la dirección (?ver=, zona=, q=, vigentes=1, desde=, hasta=) y el día en el
+   ancla (#d-AAAA-MM-DD). Lo que se comparte fuera de la página dice que no es información oficial. */
 (function () {
   'use strict';
   const SOS = window.SOS, cfg = SOS.cfg, x = SOS.escapar;
@@ -26,7 +31,10 @@
   const ESTACION_POR_ISLA = { 'Santa Cruz': 'ambient/evolucion', 'San Cristóbal': 'gsc/mirador', Isabela: 'darwin/puerto_villamil' };
 
   const $ = (id) => document.getElementById(id);
-  const estado = { reportes: [], estaciones: [], lluvia: { inicio: null, mm: [] }, filtros: { isla: '', zona: '', clase: '', desde: null, hasta: null, estacion: '' } };
+  const estado = { reportes: [], estaciones: [], lluvia: { inicio: null, mm: [] }, cargado: false,
+    filtros: { isla: '', zona: '', clase: '', q: '', vigentes: false, desde: null, hasta: null, estacion: '' } };
+  // Para buscar sin que importen las tildes ni las mayúsculas: «bellavista» encuentra «Bellavista».
+  const plano = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   // ── Fechas en hora de Galápagos ───────────────────────────────────────────
   const aLocal = (ms) => new Date(ms + UTC_GALAPAGOS * HORA); // se lee con los métodos getUTC*
@@ -36,6 +44,11 @@
   const horaDe = (ms) => { const d = aLocal(ms); return `${dosCifras(d.getUTCHours())}:${dosCifras(d.getUTCMinutes())}`; };
   const diaCorto = (ms) => { const d = aLocal(ms); return `${d.getUTCDate()} ${MESES[d.getUTCMonth()]}`; };
   const diaLargo = (ms) => { const d = aLocal(ms); return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`; };
+  // «hoy a las 14:30», «mañana a las 09:00» o «el 3 dic a las 18:00»
+  const cuando = (ms) => {
+    const dias = Math.round((inicioDelDia(claveDia(ms)) - inicioDelDia(claveDia(Date.now()))) / DIA);
+    return `${dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : 'el ' + diaCorto(ms)} a las ${horaDe(ms)}`;
+  };
   const claveDia = (ms) => { const d = aLocal(ms); return `${d.getUTCFullYear()}-${dosCifras(d.getUTCMonth() + 1)}-${dosCifras(d.getUTCDate())}`; };
   const inicioDelDia = (clave) => Date.parse(`${clave}T00:00:00-06:00`);
   const mm = (v) => (v >= 100 ? Math.round(v).toLocaleString('es') : (Math.round(v * 10) / 10).toLocaleString('es'));
@@ -71,10 +84,13 @@
     const d = await fetch(cfg.todos, { cache: 'no-store' }).then((r) => r.json());
     return d.features.map((f) => {
       const p = f.properties, [lon, lat] = f.geometry.coordinates;
-      const estados = { por_verificar: 'por verificar', confirmado: 'confirmado', bajando: 'bajando', cerrado: 'cerrado' };
+      // «cerrado» no se repite en el detalle: lo dice la marca «Ya salió del mapa».
+      const estados = { por_verificar: 'por verificar', confirmado: 'confirmado', bajando: 'bajando' };
+      const vence = p.vence ? p.vence * 1000 : null;
       return {
         t: p.visto * 1000, clase: p.clase, titulo: p.titulo || p.tipo_nombre, lugar: p.zona || '', zona: zonaGrande(lon, lat), isla: islaDe(lon, lat),
         detalle: estados[p.estado] || '', texto: '', foto: '', nFotos: 0, lon, lat, enlace: `${cfg.mapa}?r=${encodeURIComponent(p.id)}`,
+        vence, vigente: p.estado !== 'cerrado' && vence !== null && vence > Date.now(), delMapa: true,
       };
     });
   }
@@ -101,12 +117,12 @@
     const manifiesto = await fetch(base + 'capas.json', { cache: 'no-cache' }).then((r) => r.json());
     const capas = manifiesto.grupos.flatMap((g) => g.capas).filter((c) => ['reporte', 'corazon'].includes(c.marcador) && c.archivo);
     const lista = [];
-    for (const capa of capas) {
-      const fecha = ((capa.fotos_base || '').match(/\d{4}-\d{2}-\d{2}/) || [])[0];
-      if (!fecha) continue;
-      const datos = `${base}datos/${cfg.capasVariante}/`;
-      const d = await fetch(datos + capa.archivo + v).then((r) => r.json()).catch(() => ({ features: [] }));
-      for (const f of d.features) {
+    const datos = `${base}datos/${cfg.capasVariante}/`;
+    const conFecha = capas.map((capa) => [capa, ((capa.fotos_base || '').match(/\d{4}-\d{2}-\d{2}/) || [])[0]]).filter(([, fecha]) => fecha);
+    // Todas las capas a la vez: con mala señal, una tras otra tardaba la suma de todas.
+    const respuestas = await Promise.all(conFecha.map(([capa]) => fetch(datos + capa.archivo + v).then((r) => r.json()).catch(() => ({ features: [] }))));
+    conFecha.forEach(([capa, fecha], i) => {
+      for (const f of respuestas[i].features || []) {
         const p = f.properties, [lon, lat] = f.geometry.coordinates;
         if (!/^\d{1,2}:\d{2}$/.test(p.hora || '')) continue;
         const fotos = Array.isArray(p.fotos) ? p.fotos : [];
@@ -115,10 +131,10 @@
           lugar: p.lugar || p.barrio || '', zona: zonaGrande(lon, lat), isla: islaDe(lon, lat),
           detalle: p.gravedad_txt ? 'gravedad ' + p.gravedad_txt.toLowerCase() : [p.estado_txt, p.autor].filter(Boolean).join(' · '),
           texto: p.descripcion || '', foto: fotos.length ? datos + (capa.fotos_base || '') + (fotos[0].mini || fotos[0].archivo) : '',
-          nFotos: fotos.length, lon, lat, enlace: `${cfg.mapa}#${lat.toFixed(5)},${lon.toFixed(5)},17.5`,
+          nFotos: fotos.length, lon, lat, enlace: `${cfg.mapa}#${lat.toFixed(5)},${lon.toFixed(5)},17.5`, delMapa: true,
         });
       }
-    }
+    });
     return lista;
   }
 
@@ -133,6 +149,7 @@
 
   async function cargarLluvia() {
     const f = estado.filtros;
+    estado.lluviaPedida = `${f.desde}|${f.hasta}|${f.estacion}`;
     const q = `?desde=${new Date(f.desde).toISOString()}&hasta=${new Date(f.hasta).toISOString()}&estacion=${encodeURIComponent(f.estacion)}`;
     try {
       const d = await fetch(cfg.lluviaHoraria + q).then((r) => r.json());
@@ -142,11 +159,27 @@
   }
 
   // ── Filtros ───────────────────────────────────────────────────────────────
+  const hayFiltro = () => { const f = estado.filtros; return Boolean(f.zona || f.clase || f.q || f.vigentes); };
   function filtrados() {
-    const f = estado.filtros;
+    const f = estado.filtros, palabras = plano(f.q).split(/\s+/).filter(Boolean);
     return estado.reportes.filter((r) => r.t >= f.desde && r.t < f.hasta
-      && (!f.zona || (r.suceso ? !r.zonas.length || r.zonas.includes(f.zona) : r.zona === f.zona)) && (!f.clase || r.clase === f.clase))
+      && (!f.zona || (r.suceso ? !r.zonas.length || r.zonas.includes(f.zona) : r.zona === f.zona)) && (!f.clase || r.clase === f.clase)
+      && (!f.vigentes || r.vigente) && palabras.every((p) => r.busca.includes(p)))
       .sort((a, b) => b.t - a.t);
+  }
+  // El texto en el que se busca: título, lugar, nota, detalle y zona.
+  function indexar(r) {
+    const donde = r.suceso ? r.zonas.map(nombreZona).join(' ') : nombreZona(r.zona);
+    r.busca = plano([r.titulo, r.lugar, r.texto, r.detalle, donde, CLASES[r.clase]].join(' '));
+    return r;
+  }
+  // La estación de lluvia sale de la isla de la zona elegida; si esa isla no tiene una con lluvia
+  // por hora, no se anota lluvia de otra isla.
+  function elegirEstacion() {
+    const f = estado.filtros;
+    f.isla = (ZONAS.find((z) => z.id === f.zona) || {}).isla || '';
+    const propia = ESTACION_POR_ISLA[f.isla || 'Santa Cruz'] || (estado.estaciones.find((st) => st.isla === f.isla) || {}).id;
+    f.estacion = propia && (!estado.estaciones.length || estado.estaciones.some((st) => st.id === propia)) ? propia : '';
   }
   function opciones(select, valores, todas, elegido) {
     select.innerHTML = `<option value="">${x(todas)}</option>` + valores.map((v) => {
@@ -161,6 +194,9 @@
     opciones($('f-clase'), Object.entries(CLASES), 'Todo', f.clase);
     $('f-desde').value = claveDia(f.desde);
     $('f-hasta').value = claveDia(f.hasta - 1);
+    if ($('f-buscar').value !== f.q) $('f-buscar').value = f.q;
+    $('f-vigentes').checked = f.vigentes;
+    $('f-quitar').hidden = !hayFiltro() && f.atajo !== -1;
   }
 
   // ── Datos por día y por hora ──────────────────────────────────────────────
@@ -239,11 +275,13 @@
   }
 
   // Lleva a un día. Si ese día está dentro de una fila de días en calma, lleva a esa fila.
-  function irA(clave) {
+  function irA(clave, suave = true) {
     const destino = document.getElementById('d-' + clave) || [...document.querySelectorAll('.calma')].find((c) => c.dataset.desde <= clave && clave <= c.dataset.hasta);
-    if (!destino) return;
-    destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!destino) return false;
+    history.replaceState(null, '', location.pathname + location.search + '#d-' + clave);
+    destino.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' });
     destino.classList.remove('destello'); void destino.offsetWidth; destino.classList.add('destello');
+    return true;
   }
   // Marca en el navegador el día que se está leyendo.
   function marcarVisto() {
@@ -274,6 +312,14 @@
   }
 
   // ── La línea del tiempo, vertical ─────────────────────────────────────────
+  // Si un reporte de este mapa sigue en él, y hasta cuándo. Los de campo y los de la coordinación
+  // anterior no traen plazo: de ellos no se dice nada.
+  function marcaEstado(r) {
+    if (r.vence == null) return '';
+    return r.vigente
+      ? `<span class="hito-estado vigente">Sigue en el mapa hasta ${x(cuando(r.vence))}</span>`
+      : '<span class="hito-estado retirado">Ya salió del mapa</span>';
+  }
   function tarjeta(r) {
     const sub = [r.lugar, r.detalle].filter(Boolean).join(' · ');
     const donde = r.suceso ? (r.zonas.length ? r.zonas.map(nombreZona).join(' y ') : 'Todo Galápagos') : nombreZona(r.zona);
@@ -283,7 +329,8 @@
       <span class="hito-texto"><span class="hito-clase">${horaDe(r.t)} · ${x(CLASES[r.clase] || '')}${r.nFotos > 1 ? ` · ${r.nFotos} fotos` : ''}</span>
       ${estado.filtros.zona && !r.suceso ? '' : `<span class="hito-zona">${x(donde)}</span>`}
       <b>${x(r.titulo)}</b>${sub ? `<span class="hito-sub">${x(sub)}</span>` : ''}${r.texto ? `<span class="hito-desc">${x(r.texto)}</span>` : ''}
-      ${r.clase === 'oficial' && r.enlace ? '<span class="hito-abrir">Abrir el documento oficial ↗</span>' : ''}</span></${etiqueta}>`;
+      ${r.clase === 'oficial' && r.enlace ? '<span class="hito-abrir">Abrir el documento oficial ↗</span>' : ''}
+      ${r.delMapa ? `<span class="hito-pie">${marcaEstado(r)}${r.enlace ? '<span class="hito-abrir mapa">Ver en el mapa →</span>' : ''}</span>` : ''}</span></${etiqueta}>`;
   }
   // Hito de lluvia: un dato de contexto, no un reporte. Va en la hora en que más llovió.
   function hitoLluvia(d) {
@@ -299,7 +346,7 @@
     const cuando = n === 1 ? diaLargo(nuevo.t) : `del ${diaCorto(viejo.t)} al ${diaCorto(nuevo.t)}`;
     return `<div class="calma" data-desde="${viejo.clave}" data-hasta="${nuevo.clave}"><span><b>${n === 1 ? 'Un día' : n + ' días'} sin novedades</b> · ${x(cuando)}</span></div>`;
   }
-  function linea(dias, hayFiltro) {
+  function linea(dias, conFiltro) {
     if (!dias.length) return '<p class="vacio"><b>Sin datos</b> en estas fechas.</p>';
     let h = '', grupo = [];
     const cerrar = () => { if (grupo.length) { h += calma(grupo); grupo = []; } };
@@ -308,7 +355,7 @@
       cerrar();
       const filas = [...d.horas.values()].sort((a, b) => b.h - a.h);
       h += `<section class="dia-bloque" id="d-${d.clave}" data-desde="${d.clave}" data-hasta="${d.clave}">
-        <h3 class="dia">${x(diaLargo(d.t))}${d.reportes.length ? `<span>${d.reportes.length}</span>` : ''}</h3><ol class="vertical">`;
+        <h2 class="dia">${x(diaLargo(d.t))}${d.reportes.length ? `<span>${d.reportes.length}</span>` : ''}<button type="button" class="dia-compartir" data-compartir-dia="${d.clave}" aria-label="Compartir el enlace al ${x(diaLargo(d.t))}">Compartir</button></h2><ol class="vertical">`;
       for (const f of filas) {
         h += `<li class="fila"><time>${dosCifras(f.h)} h</time>
           <div class="fila-reportes">${f.reportes.sort((a, b) => b.t - a.t).map(tarjeta).join('')}${f.hito ? hitoLluvia(d) : ''}</div></li>`;
@@ -316,7 +363,11 @@
       h += '</ol></section>';
     }
     cerrar();
-    if (hayFiltro && !dias.some((d) => d.reportes.length)) h = '<p class="vacio"><b>Sin reportes</b> con estos filtros. Prueba con todas las zonas o con más días.</p>' + h;
+    if (conFiltro && !dias.some((d) => d.reportes.length)) {
+      h = (estado.filtros.vigentes
+        ? '<p class="vacio"><b>Sin reportes activos</b> con estos filtros. Prueba con todas las zonas o quita «Solo lo que sigue en el mapa».</p>'
+        : '<p class="vacio"><b>Nada</b> con estos filtros. Prueba con otra palabra, con todas las zonas o con más días.</p>') + h;
+    }
     return h;
   }
 
@@ -328,9 +379,15 @@
     $('cifra-reportes-sub').textContent = [deGente.length ? `con fotos: ${deGente.filter((r) => r.nFotos).length}` : 'en el periodo', otros ? `más ${otros} ${otros === 1 ? 'suceso' : 'sucesos'} (avisos, oficiales, noticias)` : ''].filter(Boolean).join(' · ');
     $('cifra-dias').textContent = conReportes.length.toLocaleString('es');
     $('cifra-dias-sub').textContent = `de ${dias.length} días${conReportes.length ? ' · el último, ' + diaCorto(conReportes[conReportes.length - 1].t) : ''}`;
+    // Lo que sigue en el mapa ahora, con la zona elegida (sin mirar fechas ni el resto de filtros).
+    const ahora = estado.reportes.filter((r) => r.vigente && (!f.zona || r.zona === f.zona)).length;
+    $('cifra-ahora').textContent = ahora.toLocaleString('es');
+    $('cifra-ahora-sub').textContent = ahora ? 'Ver el mapa →' : 'Sin reportes activos';
     navegador(dias);
     saltos(dias);
-    $('linea').innerHTML = linea(dias, Boolean(f.zona || f.clase));
+    $('linea').innerHTML = linea(dias, hayFiltro());
+    // Se anuncia (también al lector de pantalla) cuánto queda con los filtros.
+    $('resultado').textContent = hayFiltro() ? `Con estos filtros: ${lista.length.toLocaleString('es')} ${lista.length === 1 ? 'resultado' : 'resultados'} en ${conReportes.length} ${conReportes.length === 1 ? 'día' : 'días'}.` : '';
     marcarVisto();
   }
 
@@ -338,51 +395,87 @@
     if (recargarLluvia) await cargarLluvia();
     pintarFiltros();
     pintar();
+    enlazar();
+  }
+  // El filtro viaja en la dirección, para poder compartirla: /riesgos/informe/?ver=oficial&zona=sc#d-2026-11-20
+  function enlazar() {
+    const f = estado.filtros, q = new URLSearchParams();
+    if (f.clase) q.set('ver', f.clase);
+    if (f.zona) q.set('zona', f.zona);
+    if (f.q) q.set('q', f.q);
+    if (f.vigentes) q.set('vigentes', '1');
+    if (f.atajo === -1) { q.set('desde', claveDia(f.desde)); q.set('hasta', claveDia(f.hasta - 1)); }
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
   }
 
   function rango(dias) {
     const f = estado.filtros;
     f.hasta = inicioDelDia(claveDia(Date.now())) + DIA; // hasta el final de hoy
+    // Todo el evento. Antes de tener los reportes, desde el 30 de octubre.
     f.desde = dias ? f.hasta - dias * DIA : Math.min(inicioDelDia('2026-10-30'), ...estado.reportes.map((r) => inicioDelDia(claveDia(r.t))));
     if (f.hasta - f.desde > 62 * DIA) f.desde = f.hasta - 62 * DIA;
     f.atajo = dias;
   }
 
-  async function iniciar() {
-    const [propios, campo, sucesos, anteriores] = await Promise.all([cargarPropios().catch(() => []), cargarDeCampo().catch(() => []), cargarSucesos().catch(() => []),
-      cargarHistorial().catch(() => [])]);
-    estado.reportes = propios.concat(campo, sucesos, anteriores);
-    rango(0); // todo el evento: los días en calma se juntan, así que cabe
-    await cargarLluvia();
-    const f = estado.filtros;
-    f.estacion = ESTACION_POR_ISLA['Santa Cruz'];
-    if (!estado.estaciones.some((e) => e.id === f.estacion)) f.estacion = (estado.estaciones[0] || {}).id || '';
-    // El filtro viaja en la dirección, para poder compartirla: /riesgos/informe/?ver=oficial&zona=sc
-    const pedido = new URLSearchParams(location.search);
+  // Lee los filtros de la dirección: ?ver=, zona=, q=, vigentes=1, desde=, hasta=
+  function leerDireccion() {
+    const f = estado.filtros, pedido = new URLSearchParams(location.search);
     if (CLASES[pedido.get('ver')]) f.clase = pedido.get('ver');
-    if (ZONAS.some((z) => z.id === pedido.get('zona'))) {
-      f.zona = pedido.get('zona');
-      f.isla = (ZONAS.find((z) => z.id === f.zona) || {}).isla || '';
-    }
-    await actualizar(true);
-    $('informe').removeAttribute('aria-busy');
-    const enlazar = () => {
-      const q = new URLSearchParams();
-      if (f.clase) q.set('ver', f.clase);
-      if (f.zona) q.set('zona', f.zona);
-      history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
-    };
+    if (ZONAS.some((z) => z.id === pedido.get('zona'))) f.zona = pedido.get('zona');
+    f.q = (pedido.get('q') || '').slice(0, 80);
+    f.vigentes = pedido.get('vigentes') === '1';
+    const d = inicioDelDia(pedido.get('desde') || ''), h = inicioDelDia(pedido.get('hasta') || '') + DIA;
+    if (!Number.isNaN(d) && !Number.isNaN(h) && h > d) { f.desde = Math.max(d, h - 62 * DIA); f.hasta = h; f.atajo = -1; }
+  }
 
-    $('f-zona').onchange = (e) => {
-      f.zona = e.target.value;
-      // Los hitos de lluvia salen de la estación de la isla de esa zona.
-      f.isla = (ZONAS.find((z) => z.id === f.zona) || {}).isla || '';
-      const propia = ESTACION_POR_ISLA[f.isla || 'Santa Cruz'] || (estado.estaciones.find((st) => st.isla === f.isla) || {}).id;
-      // Si esa isla no tiene estación con lluvia por hora, no se anota lluvia de otra isla.
-      f.estacion = propia && estado.estaciones.some((st) => st.id === propia) ? propia : '';
-      actualizar(true); enlazar();
+  // Si nada carga (sin señal), se dice y se ofrece probar de nuevo, en vez de una línea vacía.
+  function avisoCarga(fallos, total) {
+    const aviso = $('aviso-carga');
+    if (!fallos.length) { aviso.hidden = true; return; }
+    aviso.hidden = false;
+    aviso.innerHTML = fallos.length === total
+      ? '<b>No pudimos cargar la línea del tiempo.</b> Puede ser la señal. <button type="button" id="reintentar">Probar de nuevo</button>'
+      : `Falta una parte: no pudimos cargar ${x(fallos.join(' ni '))}. <button type="button" id="reintentar">Probar de nuevo</button>`;
+    $('reintentar').onclick = () => location.reload();
+  }
+
+  async function iniciar() {
+    const f = estado.filtros;
+    rango(0);
+    leerDireccion();
+    elegirEstacion();
+    // Todo se pide a la vez, también la lluvia, para que con mala señal la espera sea la del más lento.
+    const fallos = [];
+    const seguro = (promesa, nombre) => promesa.catch(() => { fallos.push(nombre); return []; });
+    const lluvia = cargarLluvia();
+    const [propios, campo, sucesos, anteriores] = await Promise.all([seguro(cargarPropios(), 'los reportes del mapa'), seguro(cargarDeCampo(), 'los reportes de campo'),
+      seguro(cargarSucesos(), 'los avisos y documentos'), seguro(cargarHistorial(), 'el historial de la coordinación anterior')]);
+    estado.reportes = propios.concat(campo, sucesos, anteriores).map(indexar);
+    await lluvia;
+    const desdePedido = f.atajo === -1 ? [f.desde, f.hasta] : null;
+    rango(0);
+    if (desdePedido) { [f.desde, f.hasta] = desdePedido; f.atajo = -1; }
+    elegirEstacion(); // ahora con la lista de estaciones
+    // Si con los reportes cambió el periodo o la estación, la lluvia se pide otra vez.
+    if (estado.lluviaPedida !== `${f.desde}|${f.hasta}|${f.estacion}`) await cargarLluvia();
+    pintarFiltros();
+    pintar();
+    avisoCarga(fallos, 4);
+    $('informe').removeAttribute('aria-busy');
+    // Un enlace a un día (#d-AAAA-MM-DD) lleva a ese día cuando la línea ya existe.
+    const ancla = (location.hash.match(/^#d-(\d{4}-\d{2}-\d{2})$/) || [])[1];
+    if (ancla) irA(ancla, false);
+
+    $('f-zona').onchange = (e) => { f.zona = e.target.value; elegirEstacion(); actualizar(true); };
+    $('f-clase').onchange = (e) => { f.clase = e.target.value; actualizar(false); };
+    $('f-vigentes').onchange = (e) => { f.vigentes = e.target.checked; actualizar(false); };
+    let tecleo = null;
+    $('f-buscar').oninput = (e) => { clearTimeout(tecleo); tecleo = setTimeout(() => { f.q = e.target.value.trim().slice(0, 80); actualizar(false); }, 250); };
+    $('f-quitar').onclick = () => {
+      Object.assign(f, { zona: '', clase: '', q: '', vigentes: false });
+      rango(0); elegirEstacion();
+      actualizar(true);
     };
-    $('f-clase').onchange = (e) => { f.clase = e.target.value; actualizar(false); enlazar(); };
     const fechas = () => {
       const d = inicioDelDia($('f-desde').value), h = inicioDelDia($('f-hasta').value) + DIA;
       if (Number.isNaN(d) || Number.isNaN(h) || h <= d) return;
@@ -391,10 +484,30 @@
     };
     $('f-desde').onchange = $('f-hasta').onchange = fechas;
     $('saltos').addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (b) irA(b.dataset.ir); });
+    $('linea').addEventListener('click', (e) => { const b = e.target.closest('[data-compartir-dia]'); if (b) compartirDia(b); });
     let cuadro = null;
     window.addEventListener('scroll', () => { if (!cuadro) cuadro = requestAnimationFrame(() => { cuadro = null; marcarVisto(); }); }, { passive: true });
     let espera = null; // al girar el teléfono o cambiar el ancho, los gráficos se vuelven a dibujar
     window.addEventListener('resize', () => { clearTimeout(espera); espera = setTimeout(pintar, 200); });
+  }
+
+  // Compartir un día: el menú del teléfono si existe; si no, se copia el enlace. Lo que sale de la
+  // página dice que no es información oficial.
+  async function compartirDia(boton) {
+    const clave = boton.dataset.compartirDia;
+    const url = location.origin + location.pathname + location.search + '#d-' + clave;
+    const texto = `SOS Galápagos: lo que pasó el ${diaLargo(inicioDelDia(clave))}. Lo reporta la comunidad; no es información oficial.`;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Línea del tiempo · SOS Galápagos', text: texto, url }); } catch (err) { /* la persona cerró el menú */ }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(texto + ' ' + url);
+      boton.textContent = 'Enlace copiado';
+      setTimeout(() => { boton.textContent = 'Compartir'; }, 2500);
+    } catch (err) {
+      window.open('https://wa.me/?text=' + encodeURIComponent(texto + ' ' + url), '_blank', 'noopener');
+    }
   }
   iniciar();
 })();
