@@ -143,6 +143,14 @@ def recibir(datos, archivo=None, ahora=None):
         item.pista = zona[0] if zona else None
         if item.estado in (EstadoUbicar.PENDIENTE, EstadoUbicar.REVISION):
             vale, porque = reglas.vale_ubicar(texto=texto, tiene_foto=bool(foto), clasificacion=clasificacion, pista=item.pista)
+            if vale and len(texto) >= 10:
+                # El mismo texto de la misma ráfaga (varias fotos): se pide ubicar una sola vez.
+                gemelo = PorUbicar.objects.filter(
+                    texto=texto, estado__in=[EstadoUbicar.PENDIENTE, EstadoUbicar.REVISION],
+                    visto_en__range=(visto_en - timedelta(minutes=30), visto_en + timedelta(minutes=30)),
+                ).first()
+                if gemelo:
+                    vale, porque = False, f"repetido de {gemelo.id_publico}"
             if not vale:
                 item.clasificacion = {**clasificacion, "guardada": True, "estado_anterior": item.estado}
                 item.estado, item.motivo_revision = EstadoUbicar.DESCARTADO, porque
