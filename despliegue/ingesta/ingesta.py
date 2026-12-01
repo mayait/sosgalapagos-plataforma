@@ -13,7 +13,8 @@ Corre en la Mac de coordinación, cada hora (la lanza el LaunchAgent org.sosgala
    mensajes de una misma persona en ráfagas (foto + texto + ubicación), los clasifica con Jev
    (TypeSafe) y sube cada elemento ya limpio a POST /riesgos/api/ingesta/whatsapp:
    - con ubicación segura (ubicación compartida, enlace de mapa o coordenadas) → al mapa;
-   - foto o aviso relevante sin ubicación segura → a «Ayúdanos a ubicar»;
+   - foto que muestra la emergencia, o aviso de solo texto muy relevante, sin ubicación segura →
+     a «Ayúdanos a ubicar» (el servidor guarda sin pedirlo lo que no revela riesgo: reglas.vale_ubicar);
    - ruido → se descarta (se cuenta).
 
 Privacidad (decisión de Julián): al servidor solo llega la foto o un fotograma, la hora y el texto
@@ -451,6 +452,12 @@ P_RELEVANTE = ("¿El mensaje informa de algo concreto que pasa o pasó en un lug
                "quebrada o cañada crecida, casa anegada, vía cortada, deslizamiento, daño, cable caído, un refugio, un centro de acopio, "
                "dónde ayudar o una buena noticia de un lugar? Responde no si es un saludo, una conversación, una pregunta, una cadena "
                "reenviada, publicidad, un pronóstico general, una noticia de otro lugar o coordinación interna del grupo.")
+# Más estricta que P_RELEVANTE: un texto sin foto solo se pide ubicar si es muy relevante (Julián, 1-dic-2026).
+# El servidor la usa junto con sus reglas (reportes/reglas.py, vale_ubicar): ante la duda, se guarda sin pedirlo.
+P_RIESGO = ("¿`texto` describe un riesgo o un daño físico concreto en un lugar que se puede encontrar en el mapa: agua en la vía o "
+            "en una casa, inundación, quebrada o cañada desbordada, derrumbe o deslizamiento, vía cortada, daño, cable caído? "
+            "Responde no si habla de trámites, listas de damnificados, inspecciones, ayudas, alojamiento o arriendo, de la lluvia "
+            "en general, de algo que ya pasó y está bien, o si es una pregunta.")
 P_NOMBRE = "En `texto`, ¿«{}» es el nombre o el apodo de una persona (no un lugar, una calle, un barrio, una institución ni una palabra común)?"
 P_QUEDAN = "¿`texto` todavía nombra a una persona concreta por su nombre o apellido? «[nombre oculto]» no cuenta: ya está oculto."
 P_MUESTRA = ("¿La foto `foto` muestra una situación de la emergencia en un lugar: agua acumulada o corriendo, inundación, quebrada crecida, "
@@ -478,7 +485,8 @@ class ClasificadorJev:
     def texto(self, texto, tiene_foto):
         """{relevante, tipo, texto (sin nombres), retenido}. Dos pasos: quita los nombres probables y comprueba que no queden."""
         candidatos = list(dict.fromkeys(m.group(0) for m in CANDIDATO.finditer(texto)))[:40]
-        preguntas = {"relevante": {"type": "noul", "instructions": P_RELEVANTE}, "tipo": self._tipo_pregunta("el mensaje")}
+        preguntas = {"relevante": {"type": "noul", "instructions": P_RELEVANTE}, "riesgo": {"type": "noul", "instructions": P_RIESGO},
+                     "tipo": self._tipo_pregunta("el mensaje")}
         for i, c in enumerate(candidatos):
             preguntas[f"n{i}"] = {"type": "noul", "instructions": P_NOMBRE.format(c)}
         r = self.jev.preguntar({"contexto": CONTEXTO, "texto": texto, "trae_foto": tiene_foto}, preguntas)
@@ -488,7 +496,7 @@ class ClasificadorJev:
                 limpio = re.sub(rf"(?<![\wáéíóúñ]){re.escape(c)}(?![\wáéíóúñ])", OCULTO, limpio)
         quedan = _p(self.jev.preguntar({"texto": limpio}, {"quedan": {"type": "noul", "instructions": P_QUEDAN}}), "quedan")
         retenido = quedan is None or quedan >= UMBRAL["quedan_nombres"]
-        return {"relevante": _p(r, "relevante") or 0.0, "tipo": (r.get("tipo") or {}).get("choice"),
+        return {"relevante": _p(r, "relevante") or 0.0, "riesgo": _p(r, "riesgo"), "tipo": (r.get("tipo") or {}).get("choice"),
                 "texto": "" if retenido else limpio, "retenido": retenido, "quedan": quedan}
 
     def foto(self, jpeg, texto):
@@ -691,6 +699,7 @@ def clasificar_rafaga(rafaga, carpeta_chat, ubicaciones, clasificador, conocidos
     for e in elementos:
         e.update(texto=info_texto["texto"], punto=punto, tipo=e.get("tipo") or info_texto["tipo"],
                  clasificacion={"proveedor": clasificador.nombre, "relevante": round(relevancia, 3), "texto_retenido": info_texto["retenido"],
+                                **({"riesgo": round(info_texto["riesgo"], 3)} if isinstance(info_texto.get("riesgo"), float) else {}),
                                 **{k: (round(v, 3) if isinstance(v, float) else v) for k, v in (e.get("clasif") or {}).items()}})
     return "subir", elementos
 

@@ -12,7 +12,7 @@
 
   {% if yo and yo.puntos %}<div class="cifra mis-puntos"><span>Tus puntos en este teléfono</span><b>{{ yo.puntos }}</b><small>{{ yo.ubicados }} foto{{ yo.ubicados|pluralize }} ubicada{{ yo.ubicados|pluralize }}{% if yo.nombre %} · {{ yo.nombre }}{% endif %}</small></div>{% endif %}
 
-  <p class="ubicar-cuenta"><b>{{ total }}</b> {% if total == 1 %}foto espera{% else %}fotos esperan{% endif %} su lugar</p>
+  <p class="ubicar-cuenta"><b>{{ total }}</b> {% if total == 1 %}espera{% else %}esperan{% endif %} su lugar{% if total %}: {% if total_fotos %}{{ total_fotos }} foto{{ total_fotos|pluralize }}{% endif %}{% if total_fotos and total_textos %} y {% endif %}{% if total_textos %}{{ total_textos }} aviso{{ total_textos|pluralize }} sin foto{% endif %}{% endif %}</p>
   <ul class="ubicar-lista">
     {% for p in pendientes %}
     <li>

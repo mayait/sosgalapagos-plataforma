@@ -1,0 +1,64 @@
+# SOS Galápagos · © 2026 Universidad San Francisco de Quito (USFQ) · Autor: Julián Maya <jamaya@usfq.edu.ec>
+# Licencia Apache 2.0 (ver LICENSE y NOTICE): puede reutilizarse dando crédito.
+"""Repasa «Ayúdanos a ubicar» con la regla de reglas.vale_ubicar y guarda lo que no vale la pena pedir.
+
+Nunca borra: lo que sale de la cola pasa a «guardada» y se devuelve con --devolver o desde el admin.
+
+    manage.py ubicar_depurar                  ensayo: cuenta y muestra ejemplos, no cambia nada
+    manage.py ubicar_depurar --aplicar        guarda lo pendiente o en revisión que no vale
+    manage.py ubicar_depurar --guardar ID…    guarda esos elementos (id público), valgan o no
+    manage.py ubicar_depurar --devolver ID…   los devuelve a la cola (al estado que tenían)
+
+Los ejemplos se imprimen recortados: el texto ya llega sin nombres ni teléfonos.
+"""
+from django.core.management.base import BaseCommand, CommandError
+
+from reportes import reglas
+from reportes.models import EstadoUbicar, PorUbicar
+
+
+def _corto(texto, n=70):
+    texto = " ".join((texto or "").split())
+    return texto if len(texto) <= n else texto[: n - 1] + "…"
+
+
+class Command(BaseCommand):
+    help = "Saca de «Ayúdanos a ubicar» lo que no revela riesgo ni mejora el mapa (sin borrar)."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--aplicar", action="store_true")
+        parser.add_argument("--guardar", nargs="+", metavar="ID")
+        parser.add_argument("--devolver", nargs="+", metavar="ID")
+        parser.add_argument("--motivo", default="retirada por coordinación: no revela riesgo ni mejora el mapa")
+        parser.add_argument("--ejemplos", type=int, default=5)
+
+    def handle(self, *args, aplicar=False, guardar=None, devolver=None, motivo="", ejemplos=5, **kw):
+        if guardar or devolver:
+            for ident in guardar or devolver:
+                item = PorUbicar.objects.filter(id_publico=ident).first()
+                if not item:
+                    raise CommandError(f"No existe {ident}")
+                hecho = reglas.guardar_sin_ubicar(item, motivo) if guardar else reglas.devolver_a_la_cola(item)
+                self.stdout.write(f"{ident}: {'hecho' if hecho else 'sin cambio'} → {item.estado}")
+            return
+
+        publicos = set(PorUbicar.objects.publicos().values_list("pk", flat=True))
+        quedan, salen = [], []
+        for item in PorUbicar.objects.filter(estado__in=[EstadoUbicar.PENDIENTE, EstadoUbicar.REVISION], reporte__isnull=True).select_related("pista"):
+            vale, porque = reglas.vale_ubicar(texto=item.texto, tiene_foto=bool(item.foto), clasificacion=item.clasificacion, pista=item.pista)
+            (quedan if vale else salen).append((item, porque, item.estado))
+            if not vale and aplicar:
+                reglas.guardar_sin_ubicar(item, f"filtro: {porque}")
+
+        def cuenta(lista, estado, solo_publicos=False):
+            return sum(1 for i, _, antes in lista if antes == estado and (not solo_publicos or i.pk in publicos))
+
+        self.stdout.write("Ensayo: no se cambió nada." if not aplicar else "Aplicado.")
+        for nombre, lista in (("Quedan", quedan), ("Salen", salen)):
+            self.stdout.write(
+                f"{nombre}: {len(lista)} (en la cola pública {cuenta(lista, EstadoUbicar.PENDIENTE, True)}, "
+                f"pendientes {cuenta(lista, EstadoUbicar.PENDIENTE)}, en revisión {cuenta(lista, EstadoUbicar.REVISION)}; "
+                f"con foto {sum(1 for i, _, _ in lista if i.foto)})"
+            )
+            for item, porque, _ in lista[:ejemplos]:
+                self.stdout.write(f"  {item.id_publico} {'foto' if item.foto else 'texto'} · {_corto(item.texto)}{' · ' + porque if porque else ''}")

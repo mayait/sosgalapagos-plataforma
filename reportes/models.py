@@ -306,6 +306,9 @@ class EstadoUbicar(models.TextChoices):
     REVISION = "revision", "En revisión de coordinación"
     UBICADO = "ubicado", "Ubicada: ya es un reporte"
     DESCARTADO = "descartado", "Descartada"
+    # No revela un riesgo ni mejora el mapa (un trámite, un alojamiento, la lluvia en general, una foto
+    # sin la emergencia). Se guarda, pero no se pide al público que la ubique. Se devuelve desde el admin.
+    GUARDADO = "guardado", "Guardada: no se pide ubicar"
 
 
 class PorUbicarQuerySet(models.QuerySet):

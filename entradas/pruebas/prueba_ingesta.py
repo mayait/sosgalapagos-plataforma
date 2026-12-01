@@ -117,3 +117,77 @@ def prueba_limite_por_hora(client, settings):
     settings.INGESTA_LIMITE_HORA = 1
     subir(client, foto=foto())
     assert subir(client, foto=foto("navy"), id_origen="wa:1111111111111111").status_code == 429
+
+
+# ── Solo se pide ubicar lo que revela un riesgo o mejora el mapa (Julián, 1-dic-2026) ──
+@pytest.mark.parametrize("texto", [
+    "Solo llamaron a 43 de los damnificados q presentamos la documentación y pasamos la Inspección",
+    "Donde el zapatero había un cuarto en 3er piso con baño privado, en el Mirador más arribita del terminal terrestre.",
+    "Acaba de parar la lluvia en Santa Rosa",
+    "No se ponga nerviosa la encañada esa cae al divino niño y esa ya esta desviada. Cero nervio",
+    "¿Alguien sabe si ya se puede pasar por la vía a Bellavista?",
+])
+def prueba_texto_sin_foto_que_no_revela_riesgo_se_guarda(client, texto):
+    r = subir(client, texto=texto)
+    assert r.status_code == 200 and r.json()["destino"] == "guardada"
+    item = PorUbicar.objects.get()
+    assert item.estado == EstadoUbicar.GUARDADO and item.motivo_revision
+    assert item not in PorUbicar.objects.publicos()
+
+
+def prueba_texto_sin_foto_muy_relevante_si_se_pide_ubicar(client):
+    r = subir(client, texto="Se desbordó la quebrada frente a la escuela, el agua llega a la rodilla")
+    assert r.json()["destino"] == "ubicar"
+    assert PorUbicar.objects.get() in PorUbicar.objects.publicos()
+
+
+def prueba_texto_relevante_que_el_clasificador_ve_poco_riesgoso_se_guarda(client):
+    r = subir(client, texto="Se desbordó la quebrada frente a la escuela", clasificacion='{"riesgo": 0.2}')
+    assert r.json()["destino"] == "guardada"
+
+
+def prueba_foto_que_no_muestra_la_emergencia_se_guarda(client):
+    r = subir(client, foto=foto(), texto="Se desbordó la quebrada", clasificacion='{"muestra": 0.1}')
+    assert r.json()["destino"] == "guardada"
+    r = subir(client, id_origen="wa:otro0123456789", foto=foto("tomato"), texto="", clasificacion='{"muestra": 0.9}')
+    assert r.json()["destino"] == "ubicar"
+
+
+def prueba_guardar_y_devolver_no_borra_nada():
+    from reportes import reglas
+
+    item = PorUbicar.objects.create(visto_en=timezone.now(), texto="hay un cuarto en arriendo", estado=EstadoUbicar.REVISION)
+    assert reglas.guardar_sin_ubicar(item, "prueba")
+    item.refresh_from_db()
+    assert item.estado == EstadoUbicar.GUARDADO
+    assert reglas.devolver_a_la_cola(item)
+    item.refresh_from_db()
+    assert item.estado == EstadoUbicar.REVISION and PorUbicar.objects.count() == 1
+
+
+def prueba_la_orden_de_depurar_ensaya_y_luego_aplica():
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    malo = PorUbicar.objects.create(visto_en=timezone.now(), texto="Solo llamaron a 43 de los damnificados")
+    bueno = PorUbicar.objects.create(visto_en=timezone.now(), texto="Se desbordó la quebrada frente a la escuela")
+    salida = StringIO()
+    call_command("ubicar_depurar", stdout=salida)
+    assert "Salen: 1" in salida.getvalue() and "Quedan: 1" in salida.getvalue()
+    malo.refresh_from_db()
+    assert malo.estado == EstadoUbicar.PENDIENTE  # el ensayo no cambia nada
+    call_command("ubicar_depurar", "--aplicar", stdout=StringIO())
+    malo.refresh_from_db(); bueno.refresh_from_db()
+    assert malo.estado == EstadoUbicar.GUARDADO and bueno.estado == EstadoUbicar.PENDIENTE
+    call_command("ubicar_depurar", "--devolver", malo.id_publico, stdout=StringIO())
+    malo.refresh_from_db()
+    assert malo.estado == EstadoUbicar.PENDIENTE
+
+
+def prueba_la_cuenta_separa_fotos_de_avisos(client):
+    subir(client, foto=foto())
+    subir(client, id_origen="wa:texto0123456789", texto="Se desbordó la quebrada frente a la escuela")
+    pagina = client.get("/riesgos/ubicar/")
+    assert pagina.context["total"] == 2 and pagina.context["total_fotos"] == 1 and pagina.context["total_textos"] == 1
+    assert "1 foto y 1 aviso sin foto" in pagina.content.decode()
