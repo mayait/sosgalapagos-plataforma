@@ -15,7 +15,10 @@
   const ZOOM_ROTULOS = 15; // los rótulos de barrios y calles solo se ven de cerca
 
   const estado = { mapa: null, manifiesto: null, descargas: {}, todo: null, capas: [], orden: [], encendidas: new Set(), iniciales: [], puestas: {}, base: 'gris', limites: null, teselas: {}, en3d: false, auto3d: new Set() };
-  const GUARDADO = 'sos-capas-4';
+  // Se cambia la clave cuando cambian las capas que arrancan encendidas: así el nuevo valor por
+  // defecto llega también a quien ya tenía su elección guardada (-5: drenaje USFQ encendido y
+  // cañadas del GAD apagadas, 1-dic-2026).
+  const GUARDADO = 'sos-capas-5';
   const BASE_GUARDADA = 'sos-base'; // lo que la persona dejó encendido se recuerda en su teléfono
   const datosUrl = () => `${SOS.cfg.capasUrl}datos/${SOS.cfg.capasVariante}/`;
   // Otro equipo actualiza los modelos y las capas mientras el mapa está abierto. Cada
