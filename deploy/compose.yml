@@ -1,0 +1,125 @@
+# SOS Galápagos · © 2026 Universidad San Francisco de Quito (USFQ) · Autor: Julián Maya <jamaya@usfq.edu.ec>
+# Licencia Apache 2.0 (ver LICENSE y NOTICE): puede reutilizarse dando crédito.
+#
+# Compose de la plataforma en el servidor estándar (ver DEPLOY.md). Se copia a apps/sosgalapagos/compose.yml
+# del repo «infra»: el que manda es el de infra, no este. APP y REF los pone «deploy» (y su .env, para los timers).
+# Verificar en el servidor, sin imprimir secretos:  docker compose config --quiet
+#   NUNCA «docker compose config» a secas: vuelca el env_file entero en la terminal.
+#
+# Todos los servicios usan la misma imagen (sosgalapagos:<sha>); solo cambia el comando.
+# Lo que la plataforma escribe vive fuera de la imagen:
+#   /srv/datos/sosgalapagos/medios        → /datos/medios   fotos y documentos de los reportes
+#   /srv/datos/sosgalapagos/comentarios   → SQLite de los comentarios de /estudios
+#   /srv/sosgalapagos-clima/datos         → lo que publica /clima/ (estado, horario, descargas…)
+# Esas carpetas deben ser del usuario 10001 (el de la imagen).
+name: ${APP:?falta APP (la pone deploy)}
+
+x-entorno: &entorno
+  # Clima: esta aplicación recoge todas las fuentes y escribe en su base. Las direcciones y llaves
+  # de cada fuente (CLIMA_…) están en /srv/secretos/sosgalapagos.env, nunca en el repositorio.
+  CLIMA_RECOGER: "1"
+  CLIMA_SALIDA: /srv/clima/datos
+  MEDIOS_DIR: /datos/medios
+  RELIEVE_DIR: /relieve
+  # Portada: índice de los informes en PDF (los PDF y sus miniaturas los sirve Caddy en /descargas/).
+  INFORMES_DIR: /srv/descargas
+
+x-app: &app
+  image: ${APP}:${REF:?falta REF (la pone deploy)}
+  restart: unless-stopped
+  init: true
+  env_file: /srv/secretos/${APP}.env
+  environment:
+    <<: *entorno
+  volumes:
+    - /srv/datos/${APP}:/datos
+    # La carpeta que Caddy publica en /clima/: aquí se escriben los datos del panel y las descargas.
+    - /srv/sosgalapagos-clima:/srv/clima
+    # Relieve propio del 3D (teselas de cota), que sube sosgalapagos-datos. Solo lectura.
+    - /srv/sosgalapagos-relieve3d:/relieve:ro
+    # Informes y mapas en PDF de la portada (los publica sosgalapagos-datos). Solo lectura.
+    - /srv/sosgalapagos-descargas:/srv/descargas:ro
+  networks: [db]
+
+services:
+  web:
+    <<: *app
+    # El comando es el CMD de la imagen (gunicorn gthread, 3 procesos, puerto 8000). Sin migrate.
+    networks:
+      db: {}
+      edge:
+        aliases: ["${APP}"]             # Caddy lo alcanza como sosgalapagos:8000
+    environment:
+      <<: *entorno
+      # Solo se aceptan cabeceras de proxy desde la subred de «edge» y del healthcheck. No es un secreto.
+      FORWARDED_ALLOW_IPS: "172.30.0.0/24,127.0.0.1"
+    mem_limit: 1024m
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://localhost:8000/salud/', headers={'X-Forwarded-Proto': 'https'}), timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # Cola de tareas en la base (django-tasks-db): clima, avisos, cierres, WhatsApp.
+  worker:
+    <<: *app
+    command: ["python", "manage.py", "db_worker"]
+    mem_limit: 512m
+
+  # Pone en la cola cada minuto las tareas periódicas (reportes/management/commands/reloj.py).
+  # Reemplaza a los timers: la plataforma no tiene tareas periódicas fuera de este proceso.
+  reloj:
+    <<: *app
+    command: ["python", "manage.py", "reloj"]
+    mem_limit: 256m
+
+  # Satélite GOES-19: una pasada cada 5 minutos, que tarda hasta 3. Aparte para no frenar la cola;
+  # con poca prioridad, memoria y CPU acotadas.
+  satelite:
+    <<: *app
+    command: ["nice", "-n", "10", "python", "manage.py", "clima_satelite", "--bucle"]
+    mem_limit: 768m
+    cpus: 1.0
+
+  # Comentarios públicos de /estudios (despliegue/sitio/comentarios/servidor.py): biblioteca estándar
+  # y SQLite. Misma imagen; no necesita la base ni los secretos de la plataforma.
+  comentarios:
+    image: ${APP}:${REF}
+    restart: unless-stopped
+    init: true
+    command: ["python", "/app/despliegue/sitio/comentarios/servidor.py"]
+    environment:
+      PORT: "8000"
+      COMENTARIOS_DB: /datos/comentarios/comentarios.sqlite
+    volumes:
+      - /srv/datos/${APP}/comentarios:/datos/comentarios
+    networks:
+      edge:
+        aliases: ["${APP}-comentarios"]   # Caddy lo alcanza como sosgalapagos-comentarios:8000
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/salud', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Tareas puntuales: docker compose run --rm cli python manage.py <orden>
+  # Lo usan «deploy» (migrate) y «respaldo» (copia de la SQLite). No arranca con «up» por el profile.
+  cli:
+    <<: *app
+    profiles: [cli]
+    restart: "no"
+    mem_limit: 512m
+    environment:
+      <<: *entorno
+      # El rol tiene statement_timeout=60s: una migración o tarea larga no debe morir por eso.
+      PGOPTIONS: "-c statement_timeout=0 -c lock_timeout=10s"
+
+networks:
+  edge:
+    external: true
+  db:
+    external: true

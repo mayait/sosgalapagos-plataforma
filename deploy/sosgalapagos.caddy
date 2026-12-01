@@ -1,0 +1,162 @@
+# SOS Galápagos · © 2026 Universidad San Francisco de Quito (USFQ) · Autor: Julián Maya <jamaya@usfq.edu.ec>
+# Licencia Apache 2.0 (ver LICENSE y NOTICE): puede reutilizarse dando crédito.
+#
+# Sitio sosgalapagos.org en el Caddy común del servidor estándar. Se copia a edge/sites/sosgalapagos.caddy
+# del repo «infra» y se aplica con «infra-actualizar» (caddy validate + reload, nunca restart).
+# Es el Caddyfile de despliegue/sitio/ casi literal. Cambios respecto a aquel:
+#   - sin bloque global: TLS (Origin CA), compresión y cabeceras comunes vienen de «import base»;
+#   - las carpetas se montan en el Caddy común con la misma ruta dentro y fuera (/srv/sosgalapagos-*);
+#   - la plataforma se alcanza como «sosgalapagos:8000» y los comentarios como «sosgalapagos-comentarios:8000»;
+#   - un error 5xx de Caddy (la app caída) nunca se cachea en Cloudflare;
+#   - HSTS es el de «base» (sin includeSubDomains).
+# Montajes que necesita el contenedor de Caddy (edge/compose.yml de infra), todos :ro:
+#   /srv/sosgalapagos-mapas  /srv/sosgalapagos-clima  /srv/sosgalapagos-estudios  /srv/sosgalapagos-descargas
+#   /srv/sosgalapagos-privado/caddy (misma ruta)  y  /srv/sosgalapagos-privado/sitios → /srv/privado
+#   (los *.caddy privados del servidor usan «root * /srv/privado/…»).
+
+www.sosgalapagos.org {
+	import base sosgalapagos.org
+	redir https://sosgalapagos.org{uri} permanent
+}
+
+sosgalapagos.org {
+	import base sosgalapagos.org
+
+	# HSTS, nosniff y -Server vienen de «base» (antes HSTS llevaba además includeSubDomains;
+	# los navegadores que ya la vieron la conservan un año).
+	header {
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+	}
+
+	# Un 502/503/504 de Caddy (la plataforma caída o reiniciando) nunca se cachea: Cloudflare
+	# guardaría el error más tiempo de lo que dura. Los 4xx (404 de file_server, 401 de los sitios
+	# privados) se dejan como estaban.
+	handle_errors 5xx {
+		header >Cache-Control "no-store"
+		respond "{err.status_code} {err.status_text}" {err.status_code}
+	}
+
+	# La API de la antigua plataforma de coordinación (ResponseGrid) se retiró el 23-nov-2026.
+	handle /backend/* {
+		respond "La plataforma de coordinación anterior se retiró. Ver https://sosgalapagos.org/" 410
+	}
+
+	# Capas del mapa y logos: cacheables en el navegador y en Cloudflare.
+	@estaticos path /capas/* /marca/* /videos/*
+	header @estaticos >Cache-Control "public, max-age=3600, stale-while-revalidate=86400"
+
+	# Capas y descargas: archivos estáticos fuera del repo, en /srv/sosgalapagos-mapas
+	# (los publica sosgalapagos-datos: servidores/publicar.sh mapas).
+	# Desde el 21-nov-2026 el mapa único es /riesgos/: quien entra a /mapas/ va allí.
+	# Solo se redirige la página; el manifiesto, las capas, las descargas y las teselas
+	# de /mapas/… se siguen sirviendo, porque /riesgos/ las lee de aquí. La redirección
+	# es temporal (302) para poder volver atrás, y el navegador conserva lo que va tras «#».
+	redir /mapas /riesgos/ 302
+	handle_path /mapas/* {
+		root * /srv/sosgalapagos-mapas
+		@visor path / /index.html
+		redir @visor /riesgos/ 302
+		# La página y sus índices se revalidan siempre (ETag): un cambio se ve al instante.
+		@indices path / /index.html *.json
+		header @indices Cache-Control "no-cache"
+		@archivos not path / /index.html *.json
+		header @archivos Cache-Control "public, max-age=600, stale-while-revalidate=86400"
+		@geojson path *.geojson
+		header @geojson Content-Type "application/geo+json; charset=utf-8"
+		@zip path *.zip
+		header @zip Content-Type application/zip
+		file_server {
+			precompressed gzip
+		}
+	}
+
+	# API de comentarios de /estudios (servicio «comentarios» del compose de la plataforma).
+	handle_path /estudios/api/* {
+		reverse_proxy sosgalapagos-comentarios:8000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	# /estudios/ publica solo la lista de informes técnicos en PDF (sosgalapagos-informes: publicar.sh).
+	# /informes es un alias.
+	redir /informes /estudios/ permanent
+	redir /informes/* /estudios/ permanent
+	redir /estudios /estudios/ permanent
+	handle_path /estudios/* {
+		root * /srv/sosgalapagos-estudios
+		@paginas path / *.html */ *.json
+		header @paginas Cache-Control "no-cache"
+		@recursos not path / *.html */ *.json
+		header @recursos Cache-Control "public, max-age=600, stale-while-revalidate=86400"
+		@geojson path *.geojson
+		header @geojson Content-Type "application/geo+json; charset=utf-8"
+		file_server {
+			precompressed gzip
+		}
+	}
+
+	# Clima en vivo: la página del panel (la publica sosgalapagos-datos) y los JSON que reescribe
+	# cada 5 min la plataforma en /srv/sosgalapagos-clima/datos, más las descargas de datos crudos
+	# (/datos/descargas/: CSV mensuales, estaciones, LEEME e índice). Todo lo demás da 404.
+	redir /clima /clima/ permanent
+	handle_path /clima/* {
+		root * /srv/sosgalapagos-clima
+		header X-Robots-Tag "noindex, nofollow"
+		header Cache-Control "no-cache"
+		@permitido path / /index.html /datos/estado.json /datos/horario.json /datos/diario.json
+		handle @permitido {
+			file_server
+		}
+		@descargas path_regexp ^/datos/descargas/[A-Za-z0-9_.-]+\.(csv|csv\.gz|zip|txt|json)$
+		handle @descargas {
+			file_server
+		}
+		handle {
+			respond 404
+		}
+	}
+
+	# Mapa de riesgos: reportes ciudadanos con vencimiento (repo mayait/sosgalapagos-plataforma).
+	# Todo lo suyo vive bajo /riesgos/ (páginas, API, administración, estáticos y fotos).
+	redir /riesgos /riesgos/ permanent
+	handle /riesgos/* {
+		reverse_proxy sosgalapagos:8000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	# La dirección anterior, /mapa/, estuvo activa unas horas el 21-nov: lleva a la nueva.
+	redir /mapa /riesgos/ permanent
+	redir /mapa/* /riesgos/ permanent
+
+	# Informes y mapas descargables de la portada: PDF y sus miniaturas, fuera del
+	# repo, en /srv/sosgalapagos-descargas (los publica sosgalapagos-datos:
+	# servidores/publicar.sh descargas). Solo se sirven .pdf, .jpg y .png de la
+	# raíz de esa carpeta; el índice lo lee la web por dentro, no se publica.
+	redir /descargas /#informes
+	redir /descargas/ /#informes
+	handle_path /descargas/* {
+		root * /srv/sosgalapagos-descargas
+		@archivo path_regexp ^/[A-Za-z0-9][A-Za-z0-9_.-]*\.(pdf|jpg|png)$
+		handle @archivo {
+			header Cache-Control "public, max-age=600, stale-while-revalidate=86400"
+			file_server
+		}
+		handle {
+			respond 404
+		}
+	}
+
+	# Sitios privados con contraseña que no viven en este repositorio. Cada archivo
+	# /srv/sosgalapagos-privado/caddy/*.caddy del servidor define su ruta, su usuario
+	# y el hash de su contraseña, y sirve archivos de /srv/privado (montaje de
+	# /srv/sosgalapagos-privado/sitios). Si no hay ninguno, no se publica nada.
+	import /srv/sosgalapagos-privado/caddy/*.caddy
+
+	# Todo lo demás (la portada «/», /salud/, /privacidad, robots.txt, sitemap.xml…) lo sirve la plataforma.
+	handle {
+		reverse_proxy sosgalapagos:8000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+}

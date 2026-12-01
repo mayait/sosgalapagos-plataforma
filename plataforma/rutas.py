@@ -14,9 +14,12 @@ from django.views.generic import RedirectView
 from django.views.static import serve
 
 from api.rutas import api
+from plataforma.salud import salud
 from reportes.vistas import copia_de_mapas, relieve
 
 urlpatterns = [
+    # Salud de la web y de la base, para el healthcheck, el despliegue y el monitor (plataforma/salud.py).
+    path("salud/", salud, name="salud"),
     path("riesgos/api/", api.urls),
     path("riesgos/admin/", admin.site.urls),
     # Fotos de los reportes. Son pocas y pequeñas: las sirve Django, sin tocar los volúmenes de Caddy.
