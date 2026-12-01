@@ -220,7 +220,6 @@
       suscripcion = nueva;
       await elegir('<p>En unos segundos te llega un <b>aviso de prueba</b>. Ahora elige de qué quieres enterarte.</p>');
       return;
-      decir('Avisos encendidos', '<p>En unos segundos te llega un <b>aviso de prueba</b>. Si no llega, revisa que las notificaciones estén permitidas y que el teléfono no esté en modo «No molestar».</p><p class="nota">Te avisaremos cuando se confirme un peligro nuevo. Es información preliminar, no oficial.</p>');
     } catch (e) {
       decir('No se pudo', `<p>No se pudieron encender los avisos en este navegador. Intenta de nuevo en un momento.</p><p class="nota">${String(e && e.message || e).slice(0, 140)}</p>`);
     } finally { ocupado = false; pintar(); }

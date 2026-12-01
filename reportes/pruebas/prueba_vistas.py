@@ -521,6 +521,12 @@ DESTINOS_MENU = [
 ]
 
 
+def prueba_descargas_enlaza_informes_clima_y_creditos(client):
+    html = client.get("/riesgos/descargas/").content.decode()
+    for enlace in ('href="/#informes"', 'href="/clima/?vista=ciencia"', 'href="/riesgos/creditos/"'):
+        assert enlace in html, enlace
+
+
 def prueba_la_tabla_de_puntos_se_llama_vecinos_que_mas_avisan(client):
     html = client.get("/riesgos/puntos/").content.decode()
     assert '<h1 class="form-titulo">Vecinos que más avisan</h1>' in html and "Top contributors" not in html
