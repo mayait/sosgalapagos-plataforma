@@ -99,8 +99,15 @@ Con `"chats": "all"`, se procesan todas las carpetas de esa sesión **que sean g
    Las llaves salen del Llavero también desde launchd; si en el log aparece «Sin TYPESAFE_API_KEY», no las pudo leer.
 
 **Ponerse al día.** La plataforma acepta como mucho 300 elementos por hora. Si hay muchos pendientes, cada corrida sube hasta
-ese tope y se detiene con un 429 (es lo esperado); la siguiente sigue. Las ráfagas se procesan de la más antigua a la más
-nueva, mezclando todos los grupos, para que un grupo con mucho movimiento no deje esperando a los demás.
+ese tope y se detiene con un 429 (es lo esperado); la siguiente sigue. Las ráfagas se procesan de la más nueva a la más
+antigua, mezclando todos los grupos: así un grupo con mucho movimiento no deja esperando a los demás, y lo reciente sube
+primero. «Ayúdanos a ubicar» solo muestra lo de los últimos `UBICAR_DIAS` (7) días: lo más viejo llega a la base y a
+revisión, pero no se pide ubicar.
+
+**Permiso de la carpeta Descargas (una sola vez).** macOS no deja que un proceso de launchd lea `~/Downloads` sin permiso:
+la primera corrida se queda quieta (0 % de CPU, log vacío) hasta que alguien acepta el aviso en pantalla. Si no aparece,
+en Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas (o Acceso total al disco) se le da a
+`/opt/homebrew/Cellar/python@3.x/…/Python.app`. La ruta lleva la versión: tras un `brew upgrade` de Python hay que darlo otra vez.
 
 ## En el servidor
 

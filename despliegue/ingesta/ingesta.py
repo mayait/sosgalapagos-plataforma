@@ -730,8 +730,9 @@ def procesar(cfg, grupos, carpeta, ensayo=False, desde_h=None, limite=None, plat
     desde = ahora - desde_h * 3600 if desde_h is not None else inicio_de(grupos, zona, ahora)
     cuentas = {"mapa": 0, "ubicar": 0, "revision": 0, "repetida": 0, "ruido": 0, "ya": 0, "error": 0, "ignorados": 0}
     hechas = 0
-    # Primero se juntan las ráfagas de todos los grupos y se procesan de la más antigua a la más nueva:
-    # si el límite por hora de la plataforma corta la corrida, no se lo come entero el primer grupo.
+    # Primero se juntan las ráfagas de todos los grupos y se procesan de la más nueva a la más antigua:
+    # si el límite por hora de la plataforma corta la corrida, no se lo come entero el primer grupo, y
+    # lo reciente (lo único que «Ayúdanos a ubicar» muestra, UBICAR_DIAS) no espera detrás de lo viejo.
     pendientes = []
     for carpeta_chat in chats:
         try:
@@ -751,7 +752,7 @@ def procesar(cfg, grupos, carpeta, ensayo=False, desde_h=None, limite=None, plat
                 continue
             nuevos.append(m)
         pendientes += [(rafaga, carpeta_chat, ubicaciones) for rafaga in rafagas(nuevos, ahora)]
-    pendientes.sort(key=lambda p: p[0][0]["timestamp"])
+    pendientes.sort(key=lambda p: p[0][-1]["timestamp"], reverse=True)
     for rafaga, carpeta_chat, ubicaciones in pendientes:
         if limite and hechas >= limite:
             break

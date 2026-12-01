@@ -313,12 +313,12 @@ def prueba_por_defecto_procesa_desde_el_since_de_los_grupos(tmp_path):
     assert I.procesar({}, GRUPOS, otra, ahora=AHORA, plataforma=PlataformaFalsa(), clasificador=ClasificadorFalso())["ubicar"] == 0
 
 
-def prueba_las_rafagas_van_de_la_mas_antigua_a_la_mas_nueva_entre_grupos(tmp_path):
+def prueba_las_rafagas_van_de_la_mas_nueva_a_la_mas_antigua_entre_grupos(tmp_path):
     otro = "120363000000000002@g.us"
-    armar(tmp_path, [msg(1, "text", "agua en la vía", hace_min=60), msg(2, "text", "agua en la quebrada", hace_min=50)])
-    armar(tmp_path, [msg(3, "text", "agua en la quebrada vieja", hace_min=600, chat=otro)], carpeta="Otro barrio")
+    armar(tmp_path, [msg(1, "text", "agua en la vía", hace_min=600), msg(2, "text", "agua en la quebrada", hace_min=500)])
+    armar(tmp_path, [msg(3, "text", "agua en la quebrada nueva", hace_min=20, chat=otro)], carpeta="Otro barrio")
     grupos = {"tz": "Pacific/Galapagos", "sessions": {"trabajo": {"chats": [
         {"id": GRUPO, "name": "Barrio de prueba"}, {"id": otro, "name": "Otro barrio"}]}}}
     clasificador = ClasificadorFalso()
     I.procesar({}, grupos, tmp_path, ahora=AHORA, desde_h=48, limite=1, plataforma=PlataformaFalsa(), clasificador=clasificador)
-    assert clasificador.textos == ["agua en la quebrada vieja"]  # el segundo grupo no espera a que se acabe el primero
+    assert clasificador.textos == ["agua en la quebrada nueva"]  # el segundo grupo no espera a que se acabe el primero
