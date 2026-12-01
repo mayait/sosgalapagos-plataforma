@@ -18,13 +18,13 @@
     {% endfor %}
   </ol>
 
-  <h2 class="seccion-titulo">Cómo se ganan</h2>
+  <h2 class="seccion-titulo">Cómo se ganan los puntos</h2>
   <ul class="ficha-datos">
     <li><span>{{ valores.reporte }} puntos</span> por cada aviso nuevo en el mapa</li>
     <li><span>+{{ valores.foto }} puntos</span> si lleva foto</li>
     <li><span>{{ valores.confirmacion }} puntos</span> si avisas de algo que ya estaba: confirma que sigue ahí</li>
   </ul>
-  <p class="ficha-pie">Vale por el formulario y por WhatsApp. Los puntos no dan premios: son un gracias. Un aviso falso se retira y no cuenta.</p>
+  <p class="ficha-pie">Cuentan los avisos del formulario y los de WhatsApp. Los puntos no dan premios: son una forma de dar las gracias. Un aviso falso se retira y no cuenta.</p>
   {% include "parciales/firma.html" %}
 </main>
 {% endblock %}

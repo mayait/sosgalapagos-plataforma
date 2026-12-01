@@ -49,7 +49,8 @@ a.pt-fila:hover, a.pt-tarjeta:hover { border-color: var(--tinta); }
 .pt-boton-chico { display: inline-flex; flex: none; min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 14px; }
 .pt-enlace { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; font-size: 14px; }
 
-/* Arriba: identidad, aviso, la lluvia de las próximas 24 horas, botones y boletines (en ese orden en el teléfono) */
+/* Arriba: identidad, aviso, la lluvia medida ahora y los botones (en ese orden en el teléfono).
+   La animación de la lluvia de las próximas horas se mudó a /clima/ el 1-dic-2026: aquí solo va un enlace. */
 .pt-arriba { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 .pt-aviso { padding: 14px; border: 1.5px solid var(--rojo); border-radius: 14px; background: var(--blanco); }
 .pt-aviso-titulo { font-weight: 800; font-size: 16px; line-height: 1.3; color: var(--rojo-osc); }
@@ -57,20 +58,11 @@ a.pt-fila:hover, a.pt-tarjeta:hover { border-color: var(--tinta); }
 .pt-acciones { display: flex; flex-direction: column; gap: 10px; }
 .pt-peligros { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 .pt-peligros > span { color: #333; }
-
-/* La lluvia de las próximas 24 horas. La caja la llena LluviaMapa.reel (mapa/lluvia-mapa.css, prefijo «lr-»).
-   Mientras llega, guarda su sitio: el mapa (cuadrado en el teléfono) más la tira de las tres islas. */
-.pt-reel-caja { margin-top: 12px; }
-.pt-reel-espera { display: grid; place-items: center; aspect-ratio: 1 / 1; margin-bottom: 182px; padding: 20px; border: 1.5px solid var(--tinta); border-radius: 14px; background: #e3ecf1; box-sizing: border-box; text-align: center; font-size: 14px; line-height: 1.45; color: #333; }
-.pt-reel-espera a { font-weight: 700; }
-.pt-reel-fallo, [data-estado="fallo"] .pt-reel-cargando { display: none; }
-[data-estado="fallo"] .pt-reel-fallo { display: block; }
-[data-estado="fallo"] .pt-reel-espera { aspect-ratio: auto; min-height: 120px; margin-bottom: 0; background: var(--suave); border: 1px solid var(--linea); }
-.pt-reel-nota { margin-top: 8px !important; }
-[data-estado="fallo"] + .pt-reel-nota { display: none; }
+.pt-siguiente { margin-top: 2px !important; font-size: 14px; }
+.pt-siguiente a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
 
 /* Lluvia medida ahora: el nivel de cada zona, en cuatro casillas. Las cifras están en /clima/. */
-.pt-medido { margin-top: 18px; scroll-margin-top: 96px; }
+.pt-medido { scroll-margin-top: 96px; }
 .pt-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .pt-cab-hora { font-size: 12px; color: var(--gris); }
 .pt-medido > .pt-sin { margin-top: 8px; }
@@ -90,7 +82,8 @@ a.pt-zona:hover { border-color: var(--tinta); }
 .tono-alto .si { background: var(--rojo); }
 .tono-muy-alto { color: #6e0b0f; font-weight: 900; }
 .tono-muy-alto .si { background: #6e0b0f; }
-.pt-nivel-sin { color: var(--gris); }
+.pt-nivel-sin { color: var(--gris-texto); font-size: 13px; line-height: 1.3; }
+.pt-nivel-sin .pt-ir { display: block; margin-top: 2px; color: var(--tinta); }
 /* Dato de hace más de 30 min: todo en gris */
 .es-viejo b, .es-viejo .pt-nivel { color: var(--gris); }
 .es-viejo .pt-barra .si { background: #b5b5b5; }
@@ -98,6 +91,7 @@ a.pt-zona:hover { border-color: var(--tinta); }
 
 /* Boletines oficiales. Pisa los estilos que app.js trae para .sos-oficiales. */
 .pt-boletines.sos-oficiales { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+@media (min-width: 900px) { .pt-medio > .pt-boletines.sos-oficiales { padding: 22px; border: 1px solid var(--linea); border-radius: 16px; } }
 .pt-advertencia { margin-top: 10px; padding: 14px; border: 1.5px solid var(--tinta); border-radius: 14px; }
 .pt-advertencia .pt-etq { color: var(--rojo-osc); }
 .pt-adv-titulo { margin-top: 4px !important; font-size: 16px; font-weight: 700; line-height: 1.3; }
@@ -111,8 +105,9 @@ a.pt-zona:hover { border-color: var(--tinta); }
 .pt-todos { margin-top: 4px !important; font-size: 14px; }
 .pt-todos a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
 
-/* ¿Necesitas ayuda? y ¿Quieres ayudar? */
-.pt-ayudas { display: grid; gap: 30px; margin-top: 30px; grid-template-columns: minmax(0, 1fr); }
+/* En medio: «¿Necesitas ayuda?» y los boletines. Abajo: «¿Quieres ayudar?», los informes y «Quiénes somos». */
+.pt-medio, .pt-abajo { display: grid; gap: 30px; margin-top: 30px; grid-template-columns: minmax(0, 1fr); }
+.pt-final { display: grid; gap: 30px; align-content: start; }
 .pt-bloque { scroll-margin-top: 96px; }
 .pt-fila-911 { border: 1.5px solid var(--tinta); }
 .pt-fila-911 .pt-rojo { font-weight: 800; font-size: 17px; }
@@ -150,14 +145,15 @@ a.pt-zona:hover { border-color: var(--tinta); }
   .pt-brigada .pt-qr { grid-column: 2; grid-row: 1 / span 2; width: 64px; height: 64px; }
 }
 
-/* Informes y Más */
-.pt-abajo { display: grid; gap: 30px; margin-top: 30px; grid-template-columns: minmax(0, 1fr); }
+/* Informes y Quiénes somos */
 .pt-seccion { scroll-margin-top: 96px; }
 .pt-seccion > .pt-sin { margin-top: 10px; }
 .pt-todos-informes { margin-top: 8px; }
-.pt-pildoras { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.pt-pildoras a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--linea); border-radius: 999px; font-size: 14px; text-decoration: none; }
-.pt-pildoras a:hover { border-color: var(--tinta); }
+
+/* Página 404 */
+.pt-404 { max-width: 560px; }
+.pt-404 .pt-sub { max-width: none; margin-bottom: 20px !important; }
+.pt-404 .pt-lista { margin-top: 18px; }
 
 /* Privacidad */
 .politica h2 { margin: 26px 0 8px; font: 800 14px/1.15 var(--titulo); letter-spacing: 0.03em; text-transform: uppercase; }
@@ -172,19 +168,16 @@ a.pt-zona:hover { border-color: var(--tinta); }
   .pt { padding: 36px 32px 56px; }
   .pt-titulo { font-size: 54px; line-height: 0.92; }
   .pt-sub { margin-top: 14px !important; font-size: 18px; max-width: 32ch; }
-  /* Dos columnas arriba: identidad, aviso, botones y boletines a la izquierda; la lluvia de las próximas 24 horas a la derecha. */
-  .pt-arriba { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-rows: auto auto auto 1fr; column-gap: 32px; row-gap: 24px;
-    grid-template-areas: "identidad lluvia" "aviso lluvia" "hacer lluvia" "boletines lluvia"; align-items: start; }
+  /* Dos columnas arriba: identidad, aviso y botones a la izquierda; la lluvia medida ahora a la derecha. */
+  .pt-arriba { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 32px; row-gap: 20px;
+    grid-template-areas: "identidad ahora" "aviso ahora" "hacer ahora"; grid-template-rows: auto auto 1fr; align-items: start; }
+  .pt-arriba:not(:has(.pt-aviso)) { grid-template-areas: "identidad ahora" "hacer ahora"; grid-template-rows: auto 1fr; }
   .pt-identidad { grid-area: identidad; }
   .pt-aviso { grid-area: aviso; }
   .pt-hacer { grid-area: hacer; }
-  .pt-boletines { grid-area: boletines; }
-  .pt-reel { grid-area: lluvia; }
-  .pt-reel-espera { aspect-ratio: 5 / 4; margin-bottom: 190px; }
-  .pt-zonas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .pt-arriba:not(:has(.pt-aviso)) { grid-template-areas: "identidad lluvia" "hacer lluvia" "boletines lluvia" ". lluvia"; }
-  .pt-ayudas { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px; margin-top: 48px; align-items: start; }
-  .pt-ayudas > .pt-bloque { padding: 22px; border: 1px solid var(--linea); border-radius: 16px; }
+  .pt-medido { grid-area: ahora; }
+  .pt-medio, .pt-abajo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 48px; align-items: start; }
+  .pt-medio > .pt-bloque, .pt-abajo > .pt-bloque { padding: 22px; border: 1px solid var(--linea); border-radius: 16px; }
+  .pt-final { padding: 22px 0; }
   .pt-h2, .pt .sos-oficiales h2.pt-h2 { font-size: 24px; }
-  .pt-abajo { grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 40px; }
 }

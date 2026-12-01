@@ -298,7 +298,7 @@ def proponer_ubicacion(por_ubicar, punto, huella, *, texto="", nombre="", de_coo
     if item.estado != EstadoUbicar.PENDIENTE:
         return ResultadoUbicar(error="Esta foto ya no necesita que la ubiquen. Gracias.")
     if not huella:
-        return ResultadoUbicar(error="No pudimos reconocer este teléfono. Recarga la página.")
+        return ResultadoUbicar(error="No pudimos reconocer este teléfono. Recarga la página y vuelve a intentarlo.")
     texto = ocultar_numeros((texto or "").strip())[:280]
     propuesta, nueva = Ubicacion.objects.update_or_create(
         por_ubicar=item, huella=huella, defaults={"punto": punto, "texto": texto, "de_coordinacion": de_coordinacion}
