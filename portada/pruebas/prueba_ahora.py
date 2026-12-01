@@ -159,7 +159,7 @@ def prueba_la_portada_lee_el_nivel_guardado(client):
 @pytest.mark.django_db
 def prueba_sin_datos_del_clima_la_seccion_se_ve_limpia(client):
     pagina = client.get("/").content.decode()
-    assert "Todavía no hay datos de lluvia de las estaciones." in pagina and 'href="/clima/"' in pagina
+    assert "Las estaciones todavía no han enviado datos de lluvia." in pagina and 'href="/clima/"' in pagina
     assert "0 mm" not in pagina
 
 

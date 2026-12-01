@@ -388,3 +388,8 @@ def prueba_la_vista_previa_usa_el_titulo_de_cada_pagina(client):
     portada = client.get("/").content.decode()
     assert meta(portada, "description").startswith("Qué pasa ahora en Galápagos con las lluvias")
     assert meta(portada, "og:title") == "SOS Galápagos · Lluvias de El Niño en Galápagos"
+
+
+def prueba_la_privacidad_ya_no_habla_de_los_formularios_del_gad_y_del_coe(client):
+    pagina = client.get("/privacidad").content.decode()
+    assert "formularios de otras instituciones" not in pagina and "(el GAD de Santa Cruz y el COE)" not in pagina

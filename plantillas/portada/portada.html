@@ -35,7 +35,7 @@
         {% if ahora.hora %}<span class="pt-cab-hora">dato de las {{ ahora.hora }}</span>{% endif %}
       </div>
       {% if ahora.vacio %}
-      <p class="pt-tarjeta pt-sin">Todavía no hay datos de lluvia de las estaciones. <a href="/clima/">Ver el clima en vivo →</a></p>
+      <p class="pt-tarjeta pt-sin">Las estaciones todavía no han enviado datos de lluvia. <a href="/clima/">Ver el clima en vivo →</a></p>
       {% else %}
       <ul class="pt-zonas" aria-labelledby="ahora-titulo">
         {% for f in ahora.filas %}
@@ -144,9 +144,9 @@
     <section class="pt-bloque" id="quieres-ayudar" aria-labelledby="quieres-titulo">
       <h2 class="pt-h2" id="quieres-titulo">¿Quieres ayudar?</h2>
       <div class="pt-lista">
-        <a class="pt-fila" href="/riesgos/ubicar/"><span>¿Reconoces estos lugares? Ayúdanos a ubicar fotos desde tu teléfono.{% if por_ubicar %}<small>{{ por_ubicar }} foto{{ por_ubicar|pluralize:"s" }} esperan su lugar en el mapa</small>{% endif %}</span><b class="pt-ir">Ubicar →</b></a>
+        <a class="pt-fila" href="/riesgos/ubicar/"><span>¿Reconoces estos lugares? Ayúdanos a ubicar fotos desde tu teléfono.{% if por_ubicar %}<small>{% if por_ubicar == 1 %}Una foto espera{% else %}{{ por_ubicar }} fotos esperan{% endif %} su lugar en el mapa</small>{% endif %}</span><b class="pt-ir">Ubicar →</b></a>
       </div>
-      <p class="pt-texto"><b>No mandes cosas desde el continente.</b> Ponen en riesgo la bioseguridad de las islas y saturan la logística. Dona dinero a organizaciones con trazabilidad.</p>
+      <p class="pt-texto"><b>No mandes cosas desde el continente.</b> Ponen en riesgo la bioseguridad de las islas y saturan el transporte. Mejor dona dinero a organizaciones que puedan mostrar en qué se usa.</p>
       <div class="pt-lista" id="organizaciones">
         {% for o in con_donar %}
         <div class="pt-fila pt-donar">
@@ -163,7 +163,7 @@
         {% if mascotas %}
         <details class="pt-plegado" id="mascotas">
           <summary>Ayuda para mascotas ({{ mascotas|length }})</summary>
-          <p class="pt-nota">Los perros y gatos de las familias damnificadas también lo perdieron todo. Se necesita alimento, collares, correas, transportadoras, toallas y dinero. Estas organizaciones de Santa Cruz los atienden; los datos de donación los compartieron ellas mismas.</p>
+          <p class="pt-nota">Los perros y gatos de las familias damnificadas también lo perdieron todo. Hace falta alimento, collares, correas, transportadoras, toallas y dinero. Estas organizaciones de Santa Cruz los cuidan, y los datos para donar nos los pasaron ellas mismas.</p>
           <ul class="pt-orgs">{% for o in mascotas %}{% include "portada/organizacion.html" %}{% endfor %}</ul>
         </details>
         {% endif %}
