@@ -138,18 +138,15 @@ LUGAR = re.compile(
 )
 # Lo que dice que ya pasó o que está bien no se pide ubicar, aunque nombre una quebrada.
 CALMA = re.compile(r"tranquil|cero nervio|no se (ponga|pongan|preocupe)|ya (bajo|paso|no hay|esta desviad)|todo bien|\?")
-# Una foto cuyo texto solo habla de la lluvia («Santa Rosa full lluvia», «está cayendo muy fuerte»)
-# muestra el tiempo, no un riesgo en un lugar: no se pide ubicar (Julián, 1-dic-2026).
-LLUVIA = re.compile(r"llov|llue|lluvi|garua|aguacero|chubasco|cayendo|viento|nublad")
-# Una foto cuyo texto es un pedido, una oferta o un trámite («tengo ropa para regalar», «si alguien
-# tiene contactos», «se perdió este tanque») no muestra un riesgo en un lugar: se guarda sin pedirla.
+# Solo para los textos SIN foto: un pedido, una oferta o un trámite («tengo ropa para regalar», «si
+# alguien tiene contactos») no es un riesgo en un lugar. Con foto, el texto no saca nada.
 PEDIDO = re.compile(r"regal|(?<![a-z])don(o|amos|ar|acion)|vend|arriend|alquil|contacto|dirigente|alguien (tiene|sabe|conoce|que)|"
                     r"se perdio|extraviad|perdid[oa]|simulad|busco|buscamos|necesit|informacion|numero")
-# Quejas por el servicio de agua o pedidos de ayuda personal: importan, pero no son un punto de riesgo
-# que el público tenga que ubicar. Pesan más que las palabras de riesgo («desde la inundación no dan agua»).
+# Solo para los textos SIN foto: quejas por el servicio de agua o pedidos de ayuda personal importan,
+# pero no son un punto de riesgo que ubicar. Pesan más que las palabras de riesgo.
 SERVICIO = re.compile(r"no (dan|hay|tenemos|llega el) agua|corte(n)? (el|de) agua|sin agua|gota de agua|tanquero|"
                       r"les pido|pido (su|de) ayuda|nos ayuden|ayudenos|ayudame|votar|bono")
-MUESTRA_MINIMA = 0.5   # la foto muestra la emergencia (pregunta «muestra» de la ingesta), PRELIMINAR
+MUESTRA_MINIMA = 0.3   # por debajo, la foto claramente no muestra nada que ubicar (pregunta «muestra»), PRELIMINAR
 RIESGO_MINIMO = 0.6    # el texto sin foto es muy relevante (pregunta «riesgo» de la ingesta), PRELIMINAR
 
 
@@ -168,7 +165,10 @@ def revela_riesgo(texto):
 def vale_ubicar(*, texto, tiene_foto, clasificacion=None, pista=None):
     """(vale, motivo): si se le pide al público que lo ubique.
 
-    - Con foto: solo si la foto muestra la emergencia (o si no se pudo revisar: entonces va a revisión).
+    - Con foto: entra por defecto (Julián, 1-dic-2026: «casi todos los que tenían foto sí eran
+      relevantes»), aunque el texto sea vago o no haya texto. Solo queda fuera si el clasificador ve
+      claramente que no hay nada que ubicar (muestra < MUESTRA_MINIMA). La privacidad (caras,
+      menores, documentos) va a revisión, como siempre. Ante la duda con foto, entra.
     - Sin foto: solo si el texto es muy relevante: nombra un riesgo concreto y un lugar que se puede
       ubicar (un barrio conocido o una calle, un puente, una escuela…). Si el clasificador dio la
       probabilidad de riesgo, además tiene que pasar RIESGO_MINIMO.
@@ -178,13 +178,6 @@ def vale_ubicar(*, texto, tiene_foto, clasificacion=None, pista=None):
         muestra = clasificacion.get("muestra")
         if isinstance(muestra, (int, float)) and muestra < MUESTRA_MINIMA:
             return False, "la foto no muestra un riesgo"
-        t = _sin_tildes(texto)
-        if LLUVIA.search(t) and not RIESGO.search(t):
-            return False, "la foto es de la lluvia en general"
-        if SERVICIO.search(t):
-            return False, "la foto acompaña una queja o un pedido de ayuda, no un riesgo"
-        if PEDIDO.search(t) and not RIESGO.search(t):
-            return False, "la foto acompaña un pedido o una oferta, no un riesgo"
         return True, ""
     t = _sin_tildes(texto)
     if len(t) < 15 or not revela_riesgo(t) or SERVICIO.search(t) or PEDIDO.search(t):
