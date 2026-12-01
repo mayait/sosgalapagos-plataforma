@@ -588,7 +588,7 @@ def prueba_la_ficha_dice_cuando_caduca_y_no_por_verificar(client):
 
     r = _reporte_simple()
     ficha = client.get(f"/riesgos/r/{r.id_publico}/", headers={"HX-Request": "true"}).content.decode()
-    assert "Caduca" in ficha and "hora de Galápagos" in ficha
+    assert "Se retira" in ficha and "hora de Galápagos" in ficha
     assert "Por verificar" not in ficha
     assert _duracion(5 * 60) == "5 minutos" and _duracion(3600) == "1 hora" and _duracion(12 * 86400) == "12 días"
     assert _duracion(2 * 3600 + 15 * 60) == "2 horas y 15 minutos" and _duracion(86400) == "1 día"

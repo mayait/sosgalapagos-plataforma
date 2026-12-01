@@ -27,7 +27,7 @@
       this.error = '';
       if (!this.mapa) return;
       if (this.mapa.getZoom() < 15) {
-        this.error = 'Acércate más al lugar (pellizca para hacer zoom) para que el pin quede en la calle correcta.';
+        this.error = 'Acerca más el mapa (abre dos dedos sobre él) para que el pin quede en la calle correcta.';
         return;
       }
       try { localStorage.setItem('sos-nombre', this.nombre.trim()); } catch (e) { /* sin acceso */ }
@@ -39,7 +39,7 @@
       try {
         const r = await fetch(this.$root.dataset.enviar, { method: 'POST', body: cuerpo, headers: { 'X-CSRFToken': SOS.galleta('csrftoken') } });
         const datos = await r.json().catch(() => ({}));
-        if (!r.ok) { this.error = datos.error || 'No se pudo enviar. Intenta otra vez.'; return; }
+        if (!r.ok) { this.error = datos.error || 'No se pudo enviar. Toca el botón otra vez.'; return; }
         this.aceptada = Boolean(datos.aceptada);
         this.enlace = datos.enlace || '';
         this.puntos = datos.puntos || 0;
@@ -47,7 +47,7 @@
         this.listo = true;
         window.scrollTo(0, 0);
       } catch (e) {
-        this.error = 'Sin conexión. Vuelve a intentarlo cuando tengas señal.';
+        this.error = 'No hay señal. Tu marca sigue aquí: vuelve a tocar el botón cuando tengas señal.';
       } finally {
         this.enviando = false;
       }

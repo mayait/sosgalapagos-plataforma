@@ -92,7 +92,7 @@
     const caja = document.getElementById('sin-conexion');
     if (t === null) { caja.hidden = true; return; }
     const hora = t ? new Date(t).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }) : null;
-    caja.textContent = hora ? `Sin conexión. Reportes de las ${hora}.` : 'Sin conexión.';
+    caja.textContent = hora ? `Sin conexión. Ves los reportes de las ${hora}.` : 'Sin conexión.';
     caja.hidden = false;
   }
 

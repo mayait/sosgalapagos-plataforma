@@ -12,7 +12,7 @@
   <meta property="og:site_name" content="SOS Galápagos">
   <meta property="og:type" content="website">
   <meta property="og:title" content="{% if c %}{{ c.titulo }}{% else %}Mapa de riesgos · SOS Galápagos{% endif %}">
-  <meta property="og:description" content="{% if c %}{{ c.descripcion }}{% else %}Lugares de peligro, cosas buenas y dónde ayudar en Galápagos, según la comunidad. Información preliminar, no oficial.{% endif %}">
+  <meta property="og:description" content="{% if c %}{{ c.descripcion }}{% else %}Lo que avisan los vecinos de Galápagos: dónde hay peligro, qué buenas noticias hay y dónde hace falta ayuda. Información preliminar, no oficial.{% endif %}">
   <meta property="og:image" content="{% if c %}{{ c.imagen }}{% else %}{{ request.scheme }}://{{ request.get_host }}{% static 'app/icono-512.png' %}{% endif %}">
   {% if c %}<meta property="og:url" content="{{ c.url }}">{% endif %}
   <meta name="twitter:card" content="{% if c and c.con_foto %}summary_large_image{% else %}summary{% endif %}">

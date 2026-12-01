@@ -27,7 +27,7 @@
   <button class="buscar-boton flotante" type="button" id="buscar-abrir" aria-label="Buscar una calle, un barrio o un lugar"><svg><use href="#i-lupa"/></svg></button>
   <div class="buscar flotante" id="buscar" role="search" hidden>
     <svg aria-hidden="true"><use href="#i-lupa"/></svg>
-    <input type="search" id="buscar-texto" placeholder="Calle, barrio, lugar o lat, lon" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Buscar en el mapa" aria-controls="buscar-resultados">
+    <input type="search" id="buscar-texto" placeholder="Busca una calle, un barrio o un lugar" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Buscar en el mapa" aria-controls="buscar-resultados">
     <button type="button" id="buscar-cerrar" aria-label="Cerrar el buscador">×</button>
     <ul id="buscar-resultados" role="listbox" hidden></ul>
   </div>
@@ -54,12 +54,12 @@
      Desde el 1-dic-2026 ya no se abre solo: lo abre «Saber más» de la nota sobre el mapa. #}
   <dialog class="bienvenida" id="bienvenida" aria-labelledby="bienvenida-titulo">
     <h2 id="bienvenida-titulo">El azul no es agua</h2>
-    <p><span class="azul-muestra" aria-hidden="true"></span> Las zonas azules son las partes bajas junto a las quebradas, o por donde hubo quebradas, por donde podría correr el agua <b>si llueve muy fuerte</b>.</p>
+    <p><span class="azul-muestra" aria-hidden="true"></span> El azul marca las partes bajas junto a las quebradas, o donde antes hubo una. Por ahí podría correr el agua <b>si llueve muy fuerte</b>.</p>
     <p><b>Es un cálculo, no un aviso de inundación.</b></p>
-    <h3>Ayúdanos a mejorar el modelo</h3>
+    <h3>Ayúdanos a corregirlo</h3>
     <ul>
       <li>Si una zona azul <b>no</b> se inundó, añade un punto «Aquí no se inundó».</li>
-      <li>Si se inundó una zona que <b>no</b> está en azul, añade un punto «Aquí se inundó» y escríbenos en la nota cuándo fue.</li>
+      <li>Si se inundó una zona que <b>no</b> está en azul, añade un punto «Aquí se inundó» y cuenta en la nota cuándo fue.</li>
     </ul>
     <div class="bienvenida-botones">
       <a class="boton" href="{% url 'reportes:reportar' %}" data-bienvenida-cerrar>Añadir un punto</a>
@@ -84,7 +84,7 @@
     <button class="hoja-asa" type="button" id="hoja-asa" aria-label="Arrastra o toca para abrir la lista"></button>
     <header class="cabecera-panel">
       <h1>Mapa de riesgos</h1>
-      <p>Lugares de peligro, cosas buenas y dónde ayudar, según la comunidad. Cada aviso se retira solo con el tiempo.</p>
+      <p>Lo que avisan los vecinos: dónde hay peligro, qué buenas noticias hay y dónde hace falta ayuda. Cada aviso se retira solo con el tiempo.</p>
     </header>
     <a class="reportar compacto" href="{% url 'reportes:reportar' %}" id="reportar"><svg><use href="#i-mas"/></svg>Reportar</a>
     <div class="hoja-cuerpo">

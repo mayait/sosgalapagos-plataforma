@@ -118,7 +118,7 @@
     window.addEventListener('hashchange', irAlAncla);
   }
   iniciar().catch(() => {
-    caja.innerHTML = '<p class="vacio">No se pudieron cargar los créditos. Vuelve a intentarlo en un momento.</p>';
+    caja.innerHTML = '<p class="vacio">No se pudieron cargar los créditos. Revisa tu señal y vuelve a intentarlo en un momento.</p>';
     caja.removeAttribute('aria-busy');
   });
 })();

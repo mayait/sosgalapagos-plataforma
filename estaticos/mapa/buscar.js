@@ -121,7 +121,7 @@
     }
     ul.innerHTML = resultados.length
       ? resultados.map((r, i) => `<li role="option" data-i="${i}"><span>${x(r.nombre)}</span><small>${x(r.tipo)}${r.detalle ? ' · ' + x(r.detalle) : ''}</small></li>`).join('')
-      : '<li class="vacio">Sin resultados. Prueba con otro nombre o con coordenadas (lat, lon).</li>';
+      : '<li class="vacio">No encontramos ese lugar. Prueba con otro nombre o con coordenadas (latitud, longitud).</li>';
     ul.hidden = false;
   }
 
@@ -272,7 +272,7 @@
   }
 
   function agregar(lat, lng, nombre) {
-    if (mios.length >= MAXIMO) { window.alert(`Máximo ${MAXIMO} puntos. Borra alguno o expórtalos.`); return; }
+    if (mios.length >= MAXIMO) { window.alert(`Ya tienes ${MAXIMO} puntos guardados, que es el máximo. Descárgalos o borra alguno para añadir otro.`); return; }
     const p = limpiar({ lat: +(+lat).toFixed(6), lng: +(+lng).toFixed(6), nombre: nombre || '' });
     if (!p) return;
     mios.push(p);
@@ -291,7 +291,7 @@
         <p class="mi-coordenadas">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)} · arrastra la marca para moverla</p>
         <label>Nombre<input type="text" data-campo="nombre" maxlength="${LARGO_NOMBRE}" value="${x(p.nombre)}" placeholder="Por ejemplo: casa de mi abuela"></label>
         <label>Nota<textarea data-campo="nota" maxlength="${LARGO_NOTA}" rows="3" placeholder="Lo que quieras recordar de este lugar">${x(p.nota)}</textarea></label>
-        <p class="mi-privado">${seGuarda ? 'Se guarda solo en este navegador. No se envía a nadie ni aparece en el mapa de los demás.' : 'Este navegador no deja guardar: el punto se perderá al cerrar la página. Expórtalo si lo necesitas.'}</p>
+        <p class="mi-privado">${seGuarda ? 'Se guarda solo en este navegador. No se envía a nadie ni aparece en el mapa de los demás.' : 'Este navegador no deja guardar: el punto se perderá al cerrar la página. Descárgalo si lo necesitas.'}</p>
         <div class="mi-acciones">
           <a class="boton" href="${SOS.cfg.reportar}?lat=${p.lat.toFixed(6)}&lon=${p.lng.toFixed(6)}">Reportar aquí</a>
           <button type="button" class="boton" data-borrar-punto>Borrar punto</button>
@@ -316,7 +316,7 @@
     const caja = el('mis-puntos');
     if (!caja) return;
     if (!mios.length) {
-      caja.innerHTML = '<p class="mis-ayuda">Para guardar un lugar propio, mantén pulsado el mapa (o clic derecho) y elige «Guardar en mis puntos».</p>';
+      caja.innerHTML = '<p class="mis-ayuda">Para guardar un lugar que te importa, mantén pulsado el mapa (o haz clic derecho) y elige «Guardar en mis puntos».</p>';
       return;
     }
     caja.innerHTML = `

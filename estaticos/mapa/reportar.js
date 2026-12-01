@@ -93,8 +93,8 @@
       }[this.clase];
     },
     get textoUbicacion() {
-      const de = { gps: 'Usamos la ubicación de tu teléfono, tomada ahora.', foto: 'Usamos la ubicación guardada en la foto.', mano: 'Punto puesto a mano.', mapa: 'Es el punto que marcaste en el mapa.' }[this.origen]
-        || 'No tenemos tu ubicación.';
+      const de = { gps: 'Usamos la ubicación de tu teléfono, tomada ahora.', foto: 'Usamos la ubicación guardada en la foto.', mano: 'Pusiste el punto a mano.', mapa: 'Es el punto que marcaste en el mapa.' }[this.origen]
+        || 'Todavía no sabemos dónde es.';
       return de + ' Mueve el mapa hasta que el pin quede en el lugar.';
     },
 
@@ -209,7 +209,7 @@
       try {
         const r = await SOS.enviarReporte(campos, LIMITE_ENVIO_MS);
         const datos = await r.json().catch(() => ({}));
-        if (!r.ok) { this.error = datos.error || 'No se pudo enviar. Intenta otra vez.'; return; }
+        if (!r.ok) { this.error = datos.error || 'No se pudo enviar. Lo que llenaste sigue aquí: toca «Enviar reporte» otra vez.'; return; }
         this.tituloFinal = datos.duplicado ? 'Ya estaba avisado' : 'Gracias';
         this.textoFinal = datos.duplicado
           ? 'Alguien ya había avisado de esto aquí mismo. Tu aviso confirma que sigue ahí y le da más tiempo en el mapa.'
@@ -225,7 +225,7 @@
         // Sin señal, o con tan poca que no respondió a tiempo: queda guardado en el teléfono con la
         // hora en que se vio y se manda solo después.
         try { await SOS.cola.guardar(campos); } catch (err) {
-          this.error = 'No hay señal y este teléfono no deja guardar el aviso. Intenta otra vez en un momento.';
+          this.error = 'No hay señal y este teléfono no deja guardar el aviso. No cierres la página e intenta otra vez en un momento.';
           return;
         }
         this.tituloFinal = 'Lo guardamos en tu teléfono';

@@ -132,7 +132,7 @@ def reportar(request):
     huella, nuevo = _huella(request)
     hace_una_hora = timezone.now() - timedelta(hours=1)
     if Reporte.objects.filter(huella=huella, creado_en__gt=hace_una_hora).count() >= settings.LIMITE_REPORTES_HORA:
-        return JsonResponse({"error": "Ya enviaste muchos reportes en la última hora. Si es una emergencia, llama al 911."}, status=429)
+        return JsonResponse({"error": "Ya enviaste muchos reportes en la última hora. Espera un rato para enviar otro. Si es una emergencia, llama al 911."}, status=429)
 
     tipo = TipoRiesgo.objects.filter(codigo=request.POST.get("tipo"), activo=True).first()
     if not tipo:
@@ -143,12 +143,12 @@ def reportar(request):
         try:
             foto, ubicacion_foto = fotos.procesar(request.FILES["foto"])
         except Exception:
-            return JsonResponse({"error": "No pude leer la foto. Prueba con otra."}, status=400)
+            return JsonResponse({"error": "No pudimos leer la foto. Prueba con otra."}, status=400)
 
     lat, lon = _numero(request.POST.get("lat")), _numero(request.POST.get("lon"))
     if lat is None or lon is None:
         if not ubicacion_foto:
-            return JsonResponse({"error": "Falta la ubicación. Mueve el pin al lugar."}, status=400)
+            return JsonResponse({"error": "Falta el lugar. Mueve el mapa hasta que el pin quede donde ocurre."}, status=400)
         lat, lon = ubicacion_foto
     if not (-2 <= lat <= 2 and -92.5 <= lon <= -88.5):
         return JsonResponse({"error": "Ese punto está fuera de Galápagos."}, status=400)
@@ -348,7 +348,7 @@ def confirmar(request, id_publico):
         mensaje = "Ya lo anotamos. Gracias."
     else:
         reporte = reglas.confirmar(reporte, tipo, huella)
-        mensaje = "Gracias. Renovamos el aviso." if tipo == TipoConfirmacion.SIGUE_AHI else "Gracias por avisar."
+        mensaje = "Gracias. El aviso se queda más tiempo en el mapa." if tipo == TipoConfirmacion.SIGUE_AHI else "Gracias por avisar."
     reporte = Reporte.objects.select_related("tipo", "zona").get(pk=reporte.pk)
     respuesta = render(request, "parciales/ficha.html", _contexto_ficha(reporte, huella, mensaje))
     respuesta["HX-Trigger"] = "reportes-cambiaron"
@@ -634,10 +634,10 @@ def ubicar(request, id_publico):
         }), nuevo)
 
     if not publico:
-        return JsonResponse({"error": "Esta foto ya no espera ubicación. Gracias."}, status=410)
+        return JsonResponse({"error": "Esta foto ya no necesita que la ubiquen. Gracias."}, status=410)
     hace_una_hora = timezone.now() - timedelta(hours=1)
     if Ubicacion.objects.filter(huella=huella, creada_en__gt=hace_una_hora).count() >= settings.LIMITE_UBICAR_HORA:
-        return JsonResponse({"error": "Ya ubicaste muchas fotos en la última hora. Gracias: descansa un rato."}, status=429)
+        return JsonResponse({"error": "Ya ubicaste muchas fotos en la última hora. Gracias. Puedes seguir en un rato."}, status=429)
     lat, lon = _numero(request.POST.get("lat")), _numero(request.POST.get("lon"))
     if lat is None or lon is None:
         return JsonResponse({"error": "Mueve el mapa hasta que el pin quede donde se tomó la foto."}, status=400)

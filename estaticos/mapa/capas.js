@@ -570,7 +570,7 @@
           <span class="interruptor"></span><span class="capa-nombre">${x(c.titulo)}<span class="capa-fuente">${x(SOS.atribucionDe(c))}${elementosDe(c)}</span></span></button>${descargasDe(c)}`;
         if (on) {
           h += '<div class="capa-detalle">';
-          if (c.zoom_min && zoom < c.zoom_min) h += '<span class="capa-lejos">Acércate para verla.</span>';
+          if (c.zoom_min && zoom < c.zoom_min) h += '<span class="capa-lejos">Acerca el mapa para verla.</span>';
           if (c.descripcion) h += `<em>${x(c.descripcion)}</em>`;
           for (const l of leyenda(c)) h += `<span>${muestra(l)}${x(l.texto)}</span>`;
           h += '</div>';
