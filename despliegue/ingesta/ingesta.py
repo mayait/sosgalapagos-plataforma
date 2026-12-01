@@ -4,7 +4,7 @@
 # Licencia Apache 2.0 (ver LICENSE y NOTICE en la raíz del repositorio): puede reutilizarse dando crédito.
 """Lee los grupos de WhatsApp de la emergencia, clasifica cada mensaje y sube a la plataforma lo que sirve.
 
-Corre en la Mac de coordinación, cada hora (Orca la lanza). Dos pasos:
+Corre en la Mac de coordinación, cada hora (la lanza el LaunchAgent org.sosgalapagos.ingesta). Dos pasos:
 
 1. descargar: llama a wa_export.py (repo home-server-docs, scripts/openwa/) con la llave de SOLO
    LECTURA de OpenWA. Deja los mensajes y adjuntos en la carpeta de siempre
@@ -695,6 +695,20 @@ def clasificar_rafaga(rafaga, carpeta_chat, ubicaciones, clasificador, conocidos
     return "subir", elementos
 
 
+def inicio_de(grupos, zona, ahora):
+    """Desde cuándo se procesa si no se pide otra cosa: el «since» de la configuración de los grupos.
+
+    El registro ya impide repetir, así que una ventana ancha no duplica nada; una ventana corta, en
+    cambio, deja fuera para siempre lo que no se alcanzó a subir (pasó con siete días fijos: tras unos
+    días sin correr, la mañana de la inundación del 21-nov quedó fuera). Sin «since», siete días.
+    """
+    try:
+        inicio = datetime.datetime.fromisoformat(str(grupos["since"]))
+        return (inicio if inicio.tzinfo else inicio.replace(tzinfo=zona)).timestamp()
+    except (KeyError, ValueError):
+        return ahora - 7 * 24 * 3600
+
+
 def procesar(cfg, grupos, carpeta, ensayo=False, desde_h=None, limite=None, plataforma=None, clasificador=None, ahora=None):
     ahora = ahora or time.time()
     zona = ZoneInfo(grupos.get("tz") or "Pacific/Galapagos")
@@ -713,9 +727,13 @@ def procesar(cfg, grupos, carpeta, ensayo=False, desde_h=None, limite=None, plat
     if not ffmpeg():
         aviso("No encuentro ffmpeg: las fotos y los videos irán a revisión")
     conocidos = nombres_conocidos(carpeta, chats)
-    desde = ahora - (desde_h if desde_h is not None else 7 * 24) * 3600
+    desde = ahora - desde_h * 3600 if desde_h is not None else inicio_de(grupos, zona, ahora)
     cuentas = {"mapa": 0, "ubicar": 0, "revision": 0, "repetida": 0, "ruido": 0, "ya": 0, "error": 0, "ignorados": 0}
     hechas = 0
+    # Primero se juntan las ráfagas de todos los grupos y se procesan de la más nueva a la más antigua:
+    # si el límite por hora de la plataforma corta la corrida, no se lo come entero el primer grupo, y
+    # lo reciente (lo único que «Ayúdanos a ubicar» muestra, UBICAR_DIAS) no espera detrás de lo viejo.
+    pendientes = []
     for carpeta_chat in chats:
         try:
             mensajes = json.loads((carpeta_chat / "mensajes.json").read_text())
@@ -733,67 +751,69 @@ def procesar(cfg, grupos, carpeta, ensayo=False, desde_h=None, limite=None, plat
                     registro.anotar(ident, chat=str(carpeta_chat.relative_to(carpeta)), resultado="ignorado", tipo=m.get("type"))
                 continue
             nuevos.append(m)
-        for rafaga in rafagas(nuevos, ahora):
-            if limite and hechas >= limite:
-                break
-            hechas += 1
-            ids = [m.get("waMessageId") or m["id"] for m in rafaga]
-            relativo = str(carpeta_chat.relative_to(carpeta))
-            try:
-                resultado, elementos = clasificar_rafaga(rafaga, carpeta_chat, ubicaciones, clasificador, conocidos, zona)
-            except Detener as e:
-                aviso(f"Se detiene la corrida: {e}. Lo pendiente se retoma en la próxima.")
-                cuentas["detenida"] = str(e)[:120]
-                return cuentas
-            except ErrorClasificador as e:
-                aviso(f"{relativo}: el clasificador falló ({e}); se reintenta en la próxima corrida")
-                cuentas["error"] += 1
-                if not ensayo:
-                    for i in ids:
-                        registro.anotar(i, chat=relativo, resultado="error", detalle=str(e)[:120])
-                continue
-            if resultado == "ruido":
-                cuentas["ruido"] += 1
-                if not ensayo:
-                    for i in ids:
-                        registro.anotar(i, chat=relativo, resultado="ruido")
-                continue
-            subidos = {}
-            for e in elementos:
-                m = e["m"]
-                ident = m.get("waMessageId") or m["id"]
-                campos = {
-                    "id_origen": id_origen(ident),
-                    "visto_en": datetime.datetime.fromtimestamp(m["timestamp"], datetime.timezone.utc).isoformat(),
-                    "texto": e["texto"], "tipo": e.get("tipo") or "",
-                    "lat": f"{e['punto'][0]:.6f}" if e["punto"] else "", "lon": f"{e['punto'][1]:.6f}" if e["punto"] else "",
-                    "revisar": "1" if e["revisar"] else "", "motivo": e["motivo"], "es_video": "1" if e["es_video"] else "",
-                    "clasificacion": json.dumps(e["clasificacion"], ensure_ascii=False),
-                }
-                if ensayo:
-                    destino = "revision" if e["revisar"] else ("mapa" if e["punto"] else "ubicar")
-                    cuentas[destino] += 1
-                    continue
-                try:
-                    respuesta = plataforma.subir(campos, e["foto"])
-                    destino = "ya" if respuesta.get("ya") else respuesta.get("destino", "ubicar")
-                    cuentas[destino] = cuentas.get(destino, 0) + 1
-                    subidos[ident] = {"resultado": destino, "id_origen": campos["id_origen"], "archivo": e["archivo"].name if e["archivo"] else "",
-                                      "publico": respuesta.get("id", ""), "reporte": respuesta.get("reporte", "")}
-                except Detener as error:
-                    # Nada de esta ráfaga se anota: se vuelve a mandar en la próxima corrida y el
-                    # servidor responde «ya» a lo que alcanzó a subir.
-                    aviso(f"Se detiene la corrida: {error}. Lo pendiente se retoma en la próxima.")
-                    cuentas["detenida"] = str(error)[:120]
-                    return cuentas
-                except Exception as error:
-                    aviso(f"{relativo}: no se pudo subir ({error}); se reintenta en la próxima corrida")
-                    cuentas["error"] += 1
-                    subidos[ident] = {"resultado": "error", "detalle": str(error)[:120]}
+        pendientes += [(rafaga, carpeta_chat, ubicaciones) for rafaga in rafagas(nuevos, ahora)]
+    pendientes.sort(key=lambda p: p[0][-1]["timestamp"], reverse=True)
+    for rafaga, carpeta_chat, ubicaciones in pendientes:
+        if limite and hechas >= limite:
+            break
+        hechas += 1
+        ids = [m.get("waMessageId") or m["id"] for m in rafaga]
+        relativo = str(carpeta_chat.relative_to(carpeta))
+        try:
+            resultado, elementos = clasificar_rafaga(rafaga, carpeta_chat, ubicaciones, clasificador, conocidos, zona)
+        except Detener as e:
+            aviso(f"Se detiene la corrida: {e}. Lo pendiente se retoma en la próxima.")
+            cuentas["detenida"] = str(e)[:120]
+            return cuentas
+        except ErrorClasificador as e:
+            aviso(f"{relativo}: el clasificador falló ({e}); se reintenta en la próxima corrida")
+            cuentas["error"] += 1
             if not ensayo:
-                fallo = any(s["resultado"] == "error" for s in subidos.values())
                 for i in ids:
-                    registro.anotar(i, chat=relativo, **subidos.get(i, {"resultado": "error" if fallo else "parte"}))
+                    registro.anotar(i, chat=relativo, resultado="error", detalle=str(e)[:120])
+            continue
+        if resultado == "ruido":
+            cuentas["ruido"] += 1
+            if not ensayo:
+                for i in ids:
+                    registro.anotar(i, chat=relativo, resultado="ruido")
+            continue
+        subidos = {}
+        for e in elementos:
+            m = e["m"]
+            ident = m.get("waMessageId") or m["id"]
+            campos = {
+                "id_origen": id_origen(ident),
+                "visto_en": datetime.datetime.fromtimestamp(m["timestamp"], datetime.timezone.utc).isoformat(),
+                "texto": e["texto"], "tipo": e.get("tipo") or "",
+                "lat": f"{e['punto'][0]:.6f}" if e["punto"] else "", "lon": f"{e['punto'][1]:.6f}" if e["punto"] else "",
+                "revisar": "1" if e["revisar"] else "", "motivo": e["motivo"], "es_video": "1" if e["es_video"] else "",
+                "clasificacion": json.dumps(e["clasificacion"], ensure_ascii=False),
+            }
+            if ensayo:
+                destino = "revision" if e["revisar"] else ("mapa" if e["punto"] else "ubicar")
+                cuentas[destino] += 1
+                continue
+            try:
+                respuesta = plataforma.subir(campos, e["foto"])
+                destino = "ya" if respuesta.get("ya") else respuesta.get("destino", "ubicar")
+                cuentas[destino] = cuentas.get(destino, 0) + 1
+                subidos[ident] = {"resultado": destino, "id_origen": campos["id_origen"], "archivo": e["archivo"].name if e["archivo"] else "",
+                                  "publico": respuesta.get("id", ""), "reporte": respuesta.get("reporte", "")}
+            except Detener as error:
+                # Nada de esta ráfaga se anota: se vuelve a mandar en la próxima corrida y el
+                # servidor responde «ya» a lo que alcanzó a subir.
+                aviso(f"Se detiene la corrida: {error}. Lo pendiente se retoma en la próxima.")
+                cuentas["detenida"] = str(error)[:120]
+                return cuentas
+            except Exception as error:
+                aviso(f"{relativo}: no se pudo subir ({error}); se reintenta en la próxima corrida")
+                cuentas["error"] += 1
+                subidos[ident] = {"resultado": "error", "detalle": str(error)[:120]}
+        if not ensayo:
+            fallo = any(s["resultado"] == "error" for s in subidos.values())
+            for i in ids:
+                registro.anotar(i, chat=relativo, **subidos.get(i, {"resultado": "error" if fallo else "parte"}))
     return cuentas
 
 
@@ -811,7 +831,7 @@ def main(argv=None):
     ap.add_argument("--carpeta", help="carpeta de la exportación (por defecto INGESTA_CARPETA o ~/Downloads/WhatsApp lluvias 2027)")
     ap.add_argument("--grupos", help="JSON con los grupos (por defecto INGESTA_GRUPOS)")
     ap.add_argument("--ensayo", action="store_true", help="clasifica y cuenta, pero no sube ni anota nada")
-    ap.add_argument("--desde", type=_horas, help="solo mensajes de las últimas N horas (48h, 7d). Por defecto, 7 días")
+    ap.add_argument("--desde", type=_horas, help="solo mensajes de las últimas N horas (48h, 7d). Por defecto, desde el «since» de los grupos")
     ap.add_argument("--limite", type=int, help="como mucho N ráfagas en esta corrida")
     ap.add_argument("--sin-descarga", action="store_true", help="en «horario», no llama a wa_export.py")
     a = ap.parse_args(argv)

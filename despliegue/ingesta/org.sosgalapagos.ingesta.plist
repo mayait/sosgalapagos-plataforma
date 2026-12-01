@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- SOS Galápagos · © 2026 Universidad San Francisco de Quito (USFQ) · Autor: Julián Maya <jamaya@usfq.edu.ec>
+     Licencia Apache 2.0 (ver LICENSE y NOTICE). Entrada horaria de WhatsApp: ver despliegue/ingesta/LEEME.md.
+     Va en ~/Library/LaunchAgents/. Las rutas son las de la Mac de coordinación. -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>org.sosgalapagos.ingesta</string>
+  <key>ProgramArguments</key><array>
+    <string>/opt/homebrew/bin/python3</string><string>-I</string>
+    <string>/Users/julian/dev/sosgalapagos-plataforma/despliegue/ingesta/ingesta.py</string>
+    <string>horario</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/julian/dev/sosgalapagos-plataforma</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartInterval</key><integer>3600</integer>
+  <key>RunAtLoad</key><true/>
+  <key>LowPriorityIO</key><true/>
+  <key>StandardOutPath</key><string>/Users/julian/.config/sosgalapagos/logs/ingesta.log</string>
+  <key>StandardErrorPath</key><string>/Users/julian/.config/sosgalapagos/logs/ingesta.log</string>
+</dict></plist>
