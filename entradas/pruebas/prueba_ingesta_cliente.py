@@ -298,3 +298,27 @@ def prueba_no_se_pierden_filas_de_reportes_sos(tmp_path):
     I._no_perder_reportes(tmp_path, filas)
     assert [r["mensaje_id"] for r in json.loads((tmp_path / "reportes_sos.json").read_text())] == ["a", "b"]
     assert (tmp_path / "reportes_sos.csv").read_text().count("\n") == 3
+
+
+def prueba_por_defecto_procesa_desde_el_since_de_los_grupos(tmp_path):
+    # Un mensaje de hace diez días: con siete días fijos quedaba fuera para siempre.
+    armar(tmp_path, [msg(1, "text", "agua en la vía", hace_min=10 * 24 * 60)])
+    hace_un_mes = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(AHORA - 30 * 86400))
+    grupos = {**GRUPOS, "since": hace_un_mes}
+    cuentas = I.procesar({}, grupos, tmp_path, ahora=AHORA, plataforma=PlataformaFalsa(), clasificador=ClasificadorFalso())
+    assert cuentas["ubicar"] == 1
+    # Sin «since», siguen siendo siete días.
+    otra = tmp_path / "sin-since"
+    armar(otra, [msg(1, "text", "agua en la vía", hace_min=10 * 24 * 60)])
+    assert I.procesar({}, GRUPOS, otra, ahora=AHORA, plataforma=PlataformaFalsa(), clasificador=ClasificadorFalso())["ubicar"] == 0
+
+
+def prueba_las_rafagas_van_de_la_mas_antigua_a_la_mas_nueva_entre_grupos(tmp_path):
+    otro = "120363000000000002@g.us"
+    armar(tmp_path, [msg(1, "text", "agua en la vía", hace_min=60), msg(2, "text", "agua en la quebrada", hace_min=50)])
+    armar(tmp_path, [msg(3, "text", "agua en la quebrada vieja", hace_min=600, chat=otro)], carpeta="Otro barrio")
+    grupos = {"tz": "Pacific/Galapagos", "sessions": {"trabajo": {"chats": [
+        {"id": GRUPO, "name": "Barrio de prueba"}, {"id": otro, "name": "Otro barrio"}]}}}
+    clasificador = ClasificadorFalso()
+    I.procesar({}, grupos, tmp_path, ahora=AHORA, desde_h=48, limite=1, plataforma=PlataformaFalsa(), clasificador=clasificador)
+    assert clasificador.textos == ["agua en la quebrada vieja"]  # el segundo grupo no espera a que se acabe el primero

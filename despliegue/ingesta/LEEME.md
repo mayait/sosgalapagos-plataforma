@@ -2,7 +2,7 @@
 
 **Qué hace.** Cada hora lee los grupos de WhatsApp de la emergencia, clasifica cada mensaje y sube a la plataforma lo que sirve: lo que trae una ubicación segura va al mapa; una foto o un aviso relevante sin ubicación segura va a **«Ayúdanos a ubicar»** (`/riesgos/ubicar/`); el ruido se descarta y se cuenta.
 
-**Dónde corre.** En la Mac de coordinación (decisión de Julián, 26-nov-2026), sobre la carpeta de la exportación de siempre, `~/Downloads/WhatsApp lluvias 2027`. Orca la lanza cada hora. La carpeta tiene nombres y teléfonos: **nunca va al repositorio ni al servidor**.
+**Dónde corre.** En la Mac de coordinación (decisión de Julián, 26-nov-2026), sobre la carpeta de la exportación de siempre, `~/Downloads/WhatsApp lluvias 2027`. La lanza cada hora un LaunchAgent de macOS (`org.sosgalapagos.ingesta`). La carpeta tiene nombres y teléfonos: **nunca va al repositorio ni al servidor**.
 
 **Qué llega al servidor.** Solo lo ya limpio: la foto (o un fotograma, si era un video), la hora del mensaje, el texto sin nombres ni teléfonos, la clasificación y, si es segura, la ubicación. Nunca el nombre del grupo, el remitente, su número, el video ni la carpeta.
 
@@ -81,11 +81,26 @@ Con `"chats": "all"`, se procesan todas las carpetas de esa sesión **que sean g
    python3 despliegue/ingesta/ingesta.py procesar --ensayo --desde 48h --limite 20
    ```
    Imprime cuántas ráfagas irían al mapa, a «Ayúdanos a ubicar», a revisión y cuántas son ruido.
-6. **La orden de cada hora** (la que lanza Orca):
+6. **La orden de cada hora:**
    ```sh
    python3 /Users/julian/dev/sosgalapagos-plataforma/despliegue/ingesta/ingesta.py horario
    ```
    Al terminar imprime una línea JSON con las cuentas: `{"mapa", "ubicar", "revision", "repetida", "ruido", "ya", "error", "ignorados"}`.
+   Por defecto procesa desde el `since` del archivo de grupos (el registro impide repetir); `--desde 48h` la acota.
+7. **Que corra sola cada hora** (LaunchAgent; la plantilla está en esta carpeta):
+   ```sh
+   cp despliegue/ingesta/org.sosgalapagos.ingesta.plist ~/Library/LaunchAgents/
+   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/org.sosgalapagos.ingesta.plist   # arranca ya y luego cada hora
+   launchctl list | grep ingesta                                                          # comprobar
+   tail -f ~/.config/sosgalapagos/logs/ingesta.log
+   ```
+   Corre el código de `~/dev/sosgalapagos-plataforma` (la rama `main`): tras un cambio, `git pull` en esa carpeta.
+   Si una corrida dura más de una hora (la primera descarga, por ejemplo), launchd no lanza otra encima.
+   Las llaves salen del Llavero también desde launchd; si en el log aparece «Sin TYPESAFE_API_KEY», no las pudo leer.
+
+**Ponerse al día.** La plataforma acepta como mucho 300 elementos por hora. Si hay muchos pendientes, cada corrida sube hasta
+ese tope y se detiene con un 429 (es lo esperado); la siguiente sigue. Las ráfagas se procesan de la más antigua a la más
+nueva, mezclando todos los grupos, para que un grupo con mucho movimiento no deje esperando a los demás.
 
 ## En el servidor
 
@@ -99,4 +114,4 @@ Vacía, la entrada está cerrada (responde 403). La llave solo permite crear ele
 
 ## Apagarlo
 
-Que Orca deje de lanzarlo, o vaciar `INGESTA_LLAVE` en el servidor.
+`launchctl bootout gui/$(id -u)/org.sosgalapagos.ingesta` en la Mac, o vaciar `INGESTA_LLAVE` en el servidor.
