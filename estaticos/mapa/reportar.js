@@ -8,6 +8,8 @@
   const CON_AGUA = ['agua_via', 'quebrada', 'vivienda']; // tipos en los que se pregunta la profundidad
   const ALTURA = { '': 300, sin_dato: 300, tobillo: 272, rodilla: 222, cintura: 158, puerta_auto: 190 };
   const LADO_MAXIMO = 1600;
+  // Con señal débil el envío no se queda colgado: a los 30 s sin respuesta pasa a la cola del teléfono.
+  const LIMITE_ENVIO_MS = 30000;
 
   // Lee la ubicación de los metadatos de un JPEG (EXIF), antes de reducir la foto.
   async function ubicacionDeFoto(archivo) {
@@ -205,7 +207,7 @@
       this.enviando = true;
       const campos = this.campos();
       try {
-        const r = await SOS.enviarReporte(campos);
+        const r = await SOS.enviarReporte(campos, LIMITE_ENVIO_MS);
         const datos = await r.json().catch(() => ({}));
         if (!r.ok) { this.error = datos.error || 'No se pudo enviar. Intenta otra vez.'; return; }
         this.tituloFinal = datos.duplicado ? 'Ya estaba reportado' : 'Reporte enviado';
@@ -220,10 +222,16 @@
           + (datos.nombre ? '' : ' La próxima vez pon tu nombre o apodo para aparecer en la tabla.');
         this.paso = 5;
       } catch (e) {
-        // Sin señal: queda guardado en el teléfono con la hora en que se vio.
-        await SOS.cola.guardar(campos);
-        this.tituloFinal = 'Guardado en tu teléfono';
-        this.textoFinal = 'No hay señal. El reporte se enviará solo cuando vuelva la conexión, con la hora de ahora.';
+        // Sin señal, o con tan poca que no respondió a tiempo: queda guardado en el teléfono con la
+        // hora en que se vio y se manda solo después.
+        try { await SOS.cola.guardar(campos); } catch (err) {
+          this.error = 'No hay señal y este teléfono no deja guardar el aviso. Intenta otra vez en un momento.';
+          return;
+        }
+        this.tituloFinal = 'Lo guardamos en tu teléfono';
+        this.textoFinal = 'Hay poca señal. Se enviará solo cuando vuelva, con la hora en que lo viste. Puedes cerrar esta página.';
+        // Se vuelve a intentar ya, sin límite de tiempo, por si la señal es lenta pero sigue ahí.
+        SOS.cola.enviarPendientes().catch(() => {});
         this.paso = 5;
       } finally { this.enviando = false; }
     },
