@@ -237,20 +237,21 @@ def prueba_el_orden_de_la_portada(client):
     _boletin(huella="orden")
     pagina = client.get("/").content.decode()
     orden = ['class="pt-identidad"', 'id="ahora"', "/clima/#cLluviaMapa", 'class="pt-acciones"', "</svg>Reportar un punto</a>", "</svg>Ver el mapa de riesgos</a>",
-             "</svg>Ver el clima en vivo</a>", 'class="pt-tarjeta pt-peligros"', 'id="ayuda"', 'id="apoyo-violencia"', 'id="boletines"', 'id="quieres-ayudar"',
+             "</svg>Ver el clima en vivo</a>", "</svg>Reconocer dónde se tomó una foto</a>", 'class="pt-tarjeta pt-peligros"', 'id="ayuda"', 'id="apoyo-violencia"', 'id="boletines"', 'id="quieres-ayudar"',
              'id="grupos-whatsapp"', 'id="informes"', 'id="quienes"']
     lugares = [pagina.index(t) for t in orden]
     assert lugares == sorted(lugares), list(zip(orden, lugares))
 
 
-def prueba_los_tres_botones_van_en_mayusculas_y_con_icono(client):
+def prueba_los_cuatro_botones_van_en_mayusculas_y_con_icono(client):
     from django.contrib.staticfiles import finders
 
     pagina = client.get("/").content.decode()
     botones = pagina.split('<nav class="pt-acciones"')[1].split("</nav>")[0]
-    assert botones.count("<a ") == 3 and botones.count("<svg ") == 3
+    assert botones.count("<a ") == 4 and botones.count("<svg ") == 4
     for clase, destino, texto in (("pt-boton-rojo", "/riesgos/reportar/", "Reportar un punto"), ("pt-boton pt-boton-grande", "/riesgos/", "Ver el mapa de riesgos"),
-                                  ("pt-boton pt-boton-grande", "/clima/", "Ver el clima en vivo")):
+                                  ("pt-boton pt-boton-grande", "/clima/", "Ver el clima en vivo"),
+                                  ("pt-boton pt-boton-grande", "/riesgos/ubicar/", "Reconocer dónde se tomó una foto")):
         assert f'<a class="{clase}" href="{destino}"><svg ' in botones and f"</svg>{texto}</a>" in botones, texto
     css = open(finders.find("portada/portada.css"), encoding="utf-8").read()
     for clase in (".pt-boton-rojo {", ".pt-boton-grande {"):

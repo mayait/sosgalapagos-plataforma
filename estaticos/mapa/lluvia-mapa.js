@@ -484,7 +484,7 @@
     };
   }
 
-  // ── Reel: las próximas horas, animadas solas (portada) ───────────────────
+  // ── Reel: las próximas horas, animadas solas, con la barra del tiempo para moverse a mano (/clima) ──
   // Es el mapa del reel del clima, en vivo: el contorno de las islas en vez de teselas, el reloj, un punto
   // rojo en cada puerto que crece con la lluvia del modelo, y la tira «¿A qué hora llueve más en cada isla?».
   // No muestra milímetros: los del modelo sirven para ver cuándo llueve, no cuánto.
@@ -536,9 +536,12 @@
         <div class="lr-mapa" role="img" aria-label="Mapa animado de la lluvia y el viento que calcula el modelo ${esc(modelo.nombre)} para las próximas ${Math.round(TRAMO / 3600e3)} horas en Isabela, Santa Cruz y San Cristóbal."></div>
         <div class="lr-rotulos" aria-hidden="true"></div>
         <div class="lr-reloj" aria-hidden="true"><b></b><span></span></div>
-        <button type="button" class="lr-play"></button>
         <div class="lr-leyenda" aria-hidden="true"><div><span>menos lluvia</span><span>más</span></div><canvas width="160" height="1"></canvas></div>
         <div class="lr-credito">Modelo ${esc(modelo.nombre)}</div>
+      </div>
+      <div class="lr-tiempo">
+        <div class="lr-mando"><button type="button" class="lr-play"></button><div class="lr-hora" aria-hidden="true"><b></b><span></span></div></div>
+        <div class="lr-pista"><input class="lr-rango" type="range" min="0" step="1" aria-label="Hora de la animación"></div>
       </div>
       <div class="lr-tira">
         <h3>¿A qué hora llueve más en cada isla?</h3>
@@ -602,7 +605,7 @@
     })();
 
     // La tira: lluvia del modelo en la parte alta de cada isla, en los bloques de 3 h que toca el tramo.
-    const filas = $(".lr-filas"), eje = $(".lr-eje");
+    const filas = $(".lr-filas"), eje = $(".lr-eje"), rango = $(".lr-rango"), pista = $(".lr-pista");
     let k0 = 0, k1 = 0, ini = 0, fin = 0, ref = 0.5, pico = 0, hoy = "", manana = "", barras = [], cursor = null, yaPintados = -1;
     function tira() {
       k0 = H.findIndex(h => h > T0);
@@ -636,6 +639,8 @@
         marcas += `<span class="${h === 0 ? "lr-dia" : ""}${pct < 5 ? " lr-ini" : pct > 95 ? " lr-fin" : ""}" style="left:${pct.toFixed(2)}%">${h === 0 ? esc(diaCorto(t)) : dos(h) + " h"}</span>`;
       }
       eje.innerHTML = marcas;
+      rango.max = Math.round((fin - ini) / 600e3);   // un paso = 10 minutos, sobre el mismo eje que la tira
+      textoHora = "";
     }
 
     function campos(T) {
@@ -646,8 +651,8 @@
       const [u0, v0] = D.viento(id, f0), [u1, v1] = D.viento(id, Math.min(f0 + 1, n - 1));
       mezclar(u0, u1, t - f0, u); mezclar(v0, v1, t - f0, v);
     }
-    const reloj = $(".lr-reloj b"), cuandoEl = $(".lr-reloj span");
-    let textoHora = "", textoCuando = "", quieto = false;
+    const reloj = $(".lr-reloj b"), cuandoEl = $(".lr-reloj span"), horaEl = $(".lr-hora b"), diaEl = $(".lr-hora span");
+    let textoHora = "", textoCuando = "", textoRango = "", quieto = false;
     function dibujar(T) {
       campos(T);
       pintarLluvia(campo, PALETAS.reel);
@@ -663,8 +668,13 @@
         });
       }
       const t10 = Math.floor(T / 600e3) * 600e3, hora = fHora.format(t10), cuando = `${diaCorto(t10)} · ${franja(horaLocal(t10))}`;
-      if (hora !== textoHora) reloj.textContent = textoHora = hora;
-      if (cuando !== textoCuando) cuandoEl.textContent = textoCuando = cuando;
+      if (hora !== textoHora) {
+        reloj.textContent = horaEl.textContent = textoHora = hora;
+        rango.value = Math.round((t10 - ini) / 600e3);
+        rango.style.setProperty("--p", ((T - ini) / (fin - ini) * 100).toFixed(2) + "%");
+      }
+      if (cuando !== textoCuando) { cuandoEl.textContent = textoCuando = cuando; diaEl.textContent = diaCorto(t10); }
+      if (hora + cuando !== textoRango) rango.setAttribute("aria-valuetext", textoRango = `${hora}, ${cuando}`);
       let ya = 0;
       for (let i = k0; i <= k1; i++) if (H[i] - P < T) ya++;
       if (ya !== yaPintados) { yaPintados = ya; for (const fila of barras) fila.forEach((b, p) => b.classList.toggle("lr-ya", p < ya)); }
@@ -690,9 +700,31 @@
     }
     play.addEventListener("click", () => {
       jugando = !jugando;
-      if (jugando) { quieto = false; previo = 0; } else fijar(tiempo());
+      if (jugando) { quieto = false; previo = 0; if (fase >= ANTES + DURA) fase = 0; } else fijar(tiempo());
       boton();
     });
+    // La barra del tiempo: se arrastra con el dedo o el ratón por toda la pista (no solo desde la bolita) y con
+    // las flechas del teclado. Mover la barra pausa la animación; el botón la vuelve a reproducir desde ahí.
+    let pendiente = null, arrastre = null;
+    function irA(T) {
+      T = Math.max(T0, Math.min(T1, T));
+      fase = ANTES + DURA * (T - T0) / (T1 - T0);
+      if (jugando) { jugando = false; boton(); }
+      pendiente = T;   // se dibuja en el siguiente cuadro: al arrastrar rápido no se acumula trabajo
+    }
+    const desdeX = x => { const r = rango.getBoundingClientRect(); return ini + Math.max(0, Math.min(1, (x - r.left) / (r.width || 1))) * (fin - ini); };
+    rango.addEventListener("input", () => irA(ini + rango.value * 600e3));
+    pista.addEventListener("pointerdown", e => {
+      if (e.button) return;
+      arrastre = e.pointerId;
+      try { pista.setPointerCapture(e.pointerId); } catch (_) {}
+      irA(desdeX(e.clientX));
+      e.preventDefault();
+    });
+    pista.addEventListener("pointermove", e => { if (e.pointerId === arrastre) irA(desdeX(e.clientX)); });
+    const soltar = e => { if (e.pointerId === arrastre) arrastre = null; };
+    pista.addEventListener("pointerup", soltar);
+    pista.addEventListener("pointercancel", soltar);
     // Con datos de hace más de media hora, se piden de nuevo. Si llegan, este reel se reemplaza; si no, sigue con los que tiene.
     function renovar() {
       if (Date.now() - recibido < 30 * 60e3 || Date.now() - pedido < 5 * 60e3) return;
@@ -702,6 +734,7 @@
     function bucle(ts) {
       if (!vivo) return;
       rafId = requestAnimationFrame(bucle);
+      if (pendiente !== null) { if (!jugando) fijar(pendiente); pendiente = null; }
       if (!visible || document.hidden || !jugando) { previo = 0; return; }
       fase += previo ? Math.min(100, ts - previo) : 0;
       previo = ts;

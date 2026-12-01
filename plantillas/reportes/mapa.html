@@ -87,6 +87,8 @@
       <p>Lo que avisan los vecinos: dónde hay peligro, qué buenas noticias hay y dónde hace falta ayuda. Cada aviso se retira solo con el tiempo.</p>
     </header>
     <a class="reportar compacto" href="{% url 'reportes:reportar' %}" id="reportar"><svg><use href="#i-mas"/></svg>Reportar</a>
+    {# «Ayúdanos a ubicar» a la vista, a la izquierda del asa: no tapa el mapa ni los botones flotantes. #}
+    <a class="ubicar-fotos compacto" href="{% url 'reportes:ubicar_lista' %}" id="ubicar-fotos" title="Reconocer dónde se tomó una foto"><svg aria-hidden="true"><use href="#i-camara"/></svg>Ubicar fotos</a>
     <div class="hoja-cuerpo">
       <div id="detalle"></div>
       <div id="lista">

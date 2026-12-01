@@ -266,6 +266,19 @@ body:has(.visor:not([hidden])) .sos-menu-flotante .sos-menu-abrir { display: non
   font-size: 12px; box-shadow: 0 2px 8px rgba(225, 27, 34, 0.3);
 }
 .reportar.compacto svg { width: 14px; height: 14px; }
+/* «Ubicar fotos»: el mismo botón pequeño que «Reportar», en blanco y a la izquierda del asa. */
+.ubicar-fotos.compacto {
+  position: absolute; top: 9px; left: 12px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box;
+  padding: 0 13px; height: 36px; border: 1.5px solid var(--negro); border-radius: 999px;
+  background: var(--blanco); color: var(--negro); text-decoration: none;
+  font: 800 12px/1 var(--titulo); letter-spacing: 0.01em; text-transform: uppercase; white-space: nowrap;
+}
+.ubicar-fotos.compacto::after { content: ""; position: absolute; inset: -5px -4px; }  /* zona táctil de 46 px */
+.ubicar-fotos.compacto svg { width: 15px; height: 15px; flex: none; }
+.ubicar-fotos.compacto:active { background: var(--negro); color: var(--blanco); }
+/* En un teléfono estrecho, sin icono: así no pisa el asa del centro. */
+@media (max-width: 419px) { .ubicar-fotos.compacto svg { display: none; } .ubicar-fotos.compacto { padding: 0 12px; } }
 .hoja-cuerpo { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; padding: 0 14px calc(20px + env(safe-area-inset-bottom)); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .con-hoja .leyenda, .con-hoja .ubicarme { bottom: 110px; }
 .con-hoja .relieve { bottom: 162px; }
@@ -461,6 +474,7 @@ body:has(.visor:not([hidden])) .sos-menu-flotante .sos-menu-abrir { display: non
   .cabecera-panel h1 { margin: 6px 0 4px; font: 900 26px/0.95 var(--titulo); letter-spacing: -0.01em; text-transform: uppercase; }
   .cabecera-panel p { margin: 0; font-size: 13.5px; color: var(--gris); }
   .reportar.compacto { position: static; align-self: flex-start; margin: 14px 20px 4px; height: 40px; padding: 0 18px; font-size: 12.5px; }
+  .ubicar-fotos.compacto { position: static; align-self: flex-start; margin: 6px 20px 4px; height: 40px; padding: 0 16px; font-size: 12.5px; }
   .hoja-cuerpo { padding: 0 20px 24px; }
 }
 
