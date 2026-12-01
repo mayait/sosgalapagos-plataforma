@@ -260,7 +260,7 @@ def prueba_los_tres_botones_van_en_mayusculas_y_con_icono(client):
 def prueba_los_titulos_de_seccion_miden_lo_mismo(client):
     pagina = client.get("/").content.decode()
     for titulo in ('<h2 class="pt-h2" id="necesitas-titulo">¿Necesitas ayuda?</h2>', '<h2 class="pt-h2" id="boletines-titulo">Boletines oficiales</h2>',
-                   '<h3 class="pt-h2 pt-h2-dentro" id="grupos-whatsapp">Únete a una brigada</h3>', '<h2 class="pt-h2" id="informes-titulo">Informes</h2>',
+                   '<h3 class="pt-h2 pt-h2-dentro" id="grupos-whatsapp">Únete a una brigada</h3>', '<h2 class="pt-h2" id="informes-titulo">Informes y mapas en PDF</h2>',
                    '<h2 class="pt-h2" id="quienes-titulo">Quiénes somos</h2>', '<h2 class="pt-h2" id="quieres-titulo">¿Quieres ayudar?</h2>',
                    '<h2 class="pt-h2" id="ahora-titulo">Lluvia medida ahora</h2>'):
         assert titulo in pagina, titulo

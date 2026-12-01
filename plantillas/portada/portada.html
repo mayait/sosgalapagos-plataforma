@@ -69,7 +69,7 @@
         <span><b>{{ puntos.total }} punto{{ puntos.total|pluralize:"s" }} en el mapa</b>{% if puntos.clases %}: {{ puntos.clases|join:" · " }}{% endif %}{% if puntos.zonas %}<br><span class="pt-gris">{{ puntos.zonas|join:", " }}{% if puntos.mas_zonas %} y otros lugares{% endif %}</span>{% endif %}</span>
         <b class="pt-ir">Ver en el mapa →</b>
         {% else %}
-        <span>Todavía no hay puntos en el mapa. Si ves algo, repórtalo.</span>
+        <span>Todavía no hay puntos en el mapa. Si ves algo que tus vecinos deban saber, repórtalo.</span>
         <b class="pt-ir">Mapa →</b>
         {% endif %}
       </a>
@@ -174,7 +174,7 @@
         {% for g in cont.GRUPOS_WHATSAPP %}
         <li class="pt-brigada">
           <a class="pt-fila" href="{{ g.url }}" target="_blank" rel="noopener"><span>{{ g.nombre }}</span><b class="pt-ir">WhatsApp ↗</b></a>
-          {% if g.grupos %}<p class="pt-nota">Un grupo por brigada: {{ g.grupos|join:", " }}.</p>{% endif %}
+          {% if g.grupos %}<p class="pt-nota">Al entrar eliges la brigada que puedas apoyar: {{ g.grupos|join:", " }}.</p>{% endif %}
           <img class="pt-qr" src="{% static g.qr %}" alt="Código QR para unirse a {{ g.nombre }}" width="88" height="88" loading="lazy">
         </li>
         {% endfor %}
@@ -184,7 +184,7 @@
     <div class="pt-final">
       {# Informes y mapas en PDF: el índice que publica sosgalapagos-datos en /srv/sosgalapagos-descargas. #}
       <section class="pt-seccion" id="informes" aria-labelledby="informes-titulo">
-        <h2 class="pt-h2" id="informes-titulo">Informes</h2>
+        <h2 class="pt-h2" id="informes-titulo">Informes y mapas en PDF</h2>
         {% if informes %}
         <ul class="pt-lista">
           {% for i in informes %}
@@ -202,7 +202,7 @@
         </details>
         {% endif %}
         {% else %}
-        <p class="pt-tarjeta pt-sin">Todavía no hay informes publicados aquí. Las capas de riesgo se pueden <a href="/riesgos/descargas/">descargar una por una</a>.</p>
+        <p class="pt-tarjeta pt-sin">Todavía no hay informes publicados aquí. Mientras tanto, puedes <a href="/riesgos/descargas/">descargar las capas de riesgo una por una</a>.</p>
         {% endif %}
       </section>
 

@@ -177,7 +177,7 @@ def prueba_sin_puntos_vivos_da_el_texto_exacto(client):
     _reporte(horas=50)
     _reporte(fuente="anterior", horas=1)
     pagina = client.get("/").content.decode()
-    assert "Todavía no hay puntos en el mapa. Si ves algo, repórtalo." in pagina
+    assert "Todavía no hay puntos en el mapa. Si ves algo que tus vecinos deban saber, repórtalo." in pagina
 
 
 @pytest.mark.django_db
