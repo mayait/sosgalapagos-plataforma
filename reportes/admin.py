@@ -3,7 +3,7 @@
 from django.contrib.gis import admin
 
 from . import reglas
-from .models import Colaborador, Confirmacion, DocumentoReporte, Estado, EstadoUbicar, FotoReporte, MotivoCierre, PorUbicar, Reporte, Suceso, SuscripcionPush, TipoRiesgo, Ubicacion
+from .models import Colaborador, Confirmacion, DocumentoReporte, Estado, EstadoUbicar, FotoReporte, Marca, MotivoCierre, PorUbicar, Reporte, Suceso, SuscripcionPush, TipoRiesgo, Ubicacion
 
 
 @admin.register(TipoRiesgo)
@@ -126,6 +126,43 @@ class UbicacionEnLinea(admin.TabularInline):
         return f"{u.punto.y:.5f}, {u.punto.x:.5f}"
 
 
+class MarcaEnLinea(admin.TabularInline):
+    """Quién dijo «Irrelevante» (o «otra ubicación»): solo la huella, nunca un número."""
+
+    model = Marca
+    extra = 0
+    can_delete = False
+    fields = ("tipo", "punto", "de_coordinacion", "aplicada", "creada_en")
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Marca)
+class MarcaAdmin(admin.ModelAdmin):
+    """Las marcas «Irrelevante» y «otra ubicación». Sirven de ejemplos para afinar el filtro de la ingesta
+    (los textos marcados irrelevantes son lo que el filtro debería haber guardado sin pedir ubicar)."""
+
+    list_display = ("creada_en", "tipo", "sobre", "texto", "de_coordinacion", "aplicada")
+    list_filter = ("tipo", "aplicada", "de_coordinacion")
+    readonly_fields = ("por_ubicar", "reporte", "tipo", "punto", "huella", "red", "de_coordinacion", "aplicada", "creada_en")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False  # nunca se borra
+
+    @admin.display(description="sobre")
+    def sobre(self, m):
+        return m.por_ubicar.id_publico if m.por_ubicar_id else (m.reporte.id_publico if m.reporte_id else "")
+
+    @admin.display(description="texto")
+    def texto(self, m):
+        return (m.por_ubicar.texto if m.por_ubicar_id else (m.reporte.nota if m.reporte_id else ""))[:80]
+
+
 @admin.register(PorUbicar)
 class PorUbicarAdmin(admin.ModelAdmin):
     """Fotos que llegaron de los grupos de WhatsApp sin un lugar seguro.
@@ -135,12 +172,12 @@ class PorUbicarAdmin(admin.ModelAdmin):
     «Ver y ubicar» con la sesión iniciada: tu ubicación la pasa al mapa sin esperar a nadie.
     """
 
-    list_display = ("miniatura", "visto_en", "estado", "motivo_revision", "texto", "tipo", "propuestas", "reporte")
+    list_display = ("miniatura", "visto_en", "estado", "motivo_revision", "texto", "tipo", "propuestas", "irrelevante", "reporte")
     list_filter = ("estado", "es_video", "tipo")
     search_fields = ("id_publico", "texto")
     readonly_fields = ("id_publico", "miniatura_grande", "ver", "visto_en", "es_video", "huella_foto", "id_origen", "clasificacion", "reporte", "creado_en")
     fields = ("id_publico", "miniatura_grande", "ver", "estado", "motivo_revision", "texto", "tipo", "pista", "visto_en", "es_video", "reporte", "clasificacion", "id_origen", "creado_en")
-    inlines = [UbicacionEnLinea]
+    inlines = [UbicacionEnLinea, MarcaEnLinea]
     actions = ["aprobar", "guardar", "devolver", "descartar"]
 
     def has_delete_permission(self, request, obj=None):
@@ -161,6 +198,10 @@ class PorUbicarAdmin(admin.ModelAdmin):
     @admin.display(description="propuestas")
     def propuestas(self, p):
         return p.ubicaciones.count()
+
+    @admin.display(description="«irrelevante»")
+    def irrelevante(self, p):
+        return p.marcas.filter(tipo="irrelevante").count()
 
     @admin.display(description="ubicar")
     def ver(self, p):

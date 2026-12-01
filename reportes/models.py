@@ -381,6 +381,46 @@ class Ubicacion(models.Model):
         constraints = [models.UniqueConstraint(fields=["por_ubicar", "huella"], name="una_ubicacion_por_persona")]
 
 
+class TipoMarca(models.TextChoices):
+    IRRELEVANTE = "irrelevante", "Irrelevante: no revela riesgo ni mejora el mapa"
+    UBICACION = "ubicacion", "Otra ubicación"
+
+
+class Marca(models.Model):
+    """Lo que alguien dice de un elemento publicado: «Irrelevante» o «está en otro lugar».
+
+    Una sola mecánica para «Ayúdanos a ubicar» (por_ubicar) y para los puntos del mapa (reporte).
+    Nunca cambia nada por sí sola: se aplica cuando la pone alguien de coordinación o cuando
+    coinciden varias personas distintas (reportes/reglas.py, marcar). Nunca se borra: sirve de
+    historial y de ejemplos para afinar el filtro de la ingesta.
+    Sin datos personales: la huella del teléfono (como en todo el sitio) y un resumen con clave de
+    la red, solo para que una misma red no pese más de la cuenta.
+    """
+
+    por_ubicar = models.ForeignKey(PorUbicar, null=True, blank=True, on_delete=models.CASCADE, related_name="marcas")
+    reporte = models.ForeignKey(Reporte, null=True, blank=True, on_delete=models.CASCADE, related_name="marcas")
+    tipo = models.CharField(max_length=12, choices=TipoMarca, db_index=True)
+    punto = models.PointField(srid=4326, null=True, blank=True, help_text="Solo en «otra ubicación»")
+    huella = models.CharField(max_length=64, editable=False)
+    red = models.CharField("resumen de la red", max_length=16, blank=True, editable=False)
+    de_coordinacion = models.BooleanField(default=False)
+    aplicada = models.BooleanField("contó para el cambio", default=False)
+    creada_en = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "marca"
+        verbose_name_plural = "marcas («irrelevante» y «otra ubicación»)"
+        ordering = ["-creada_en"]
+        constraints = [
+            models.UniqueConstraint(fields=["por_ubicar", "tipo", "huella"], condition=models.Q(por_ubicar__isnull=False), name="una_marca_por_persona_en_ubicar"),
+            models.UniqueConstraint(fields=["reporte", "tipo", "huella"], condition=models.Q(reporte__isnull=False), name="una_marca_por_persona_en_reporte"),
+        ]
+
+    def __str__(self):
+        sobre = self.por_ubicar.id_publico if self.por_ubicar_id else (self.reporte.id_publico if self.reporte_id else "?")
+        return f"{self.get_tipo_display()} · {sobre}"
+
+
 class TipoConfirmacion(models.TextChoices):
     SIGUE_AHI = "sigue_ahi", "Sigue ahí"
     YA_BAJO = "ya_bajo", "Ya bajó"

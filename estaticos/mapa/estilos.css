@@ -910,6 +910,11 @@ textarea.nota { width: 100%; min-height: 64px; padding: 10px 12px; border: 2px s
 .ubicar-lista { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 10px; }
 .ubicar-tarjeta { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding: 8px; border: 1px solid var(--linea); border-radius: 14px; color: var(--tinta); text-decoration: none; }
 .ubicar-tarjeta:active { background: var(--fondo-suave); }
+.ubicar-lista li { display: grid; gap: 2px; }
+.ubicar-lista li[hidden] { display: none; }
+/* «Irrelevante»: discreto, a la derecha y bajo la tarjeta, para no competir con ubicar. Zona táctil de 44 px. */
+.ubicar-irrelevante { justify-self: end; min-height: 44px; min-width: 44px; padding: 0 12px; border: 0; background: none; color: var(--gris); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ubicar-irrelevante:active { color: var(--tinta); }
 .ubicar-tarjeta img, .ubicar-sin-foto { flex: none; width: 92px; height: 92px; object-fit: cover; border-radius: 10px; background: var(--fondo-suave); }
 .ubicar-sin-foto { display: grid; place-items: center; color: var(--gris); }
 .ubicar-sin-foto svg { width: 28px; height: 28px; }

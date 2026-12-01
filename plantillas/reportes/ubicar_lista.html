@@ -13,9 +13,10 @@
   {% if yo and yo.puntos %}<div class="cifra mis-puntos"><span>Tus puntos en este teléfono</span><b>{{ yo.puntos }}</b><small>{{ yo.ubicados }} foto{{ yo.ubicados|pluralize }} ubicada{{ yo.ubicados|pluralize }}{% if yo.nombre %} · {{ yo.nombre }}{% endif %}</small></div>{% endif %}
 
   <p class="ubicar-cuenta"><b>{{ total }}</b> {% if total == 1 %}espera{% else %}esperan{% endif %} su lugar{% if total %}: {% if total_fotos %}{{ total_fotos }} foto{{ total_fotos|pluralize }}{% endif %}{% if total_fotos and total_textos %} y {% endif %}{% if total_textos %}{{ total_textos }} aviso{{ total_textos|pluralize }} sin foto{% endif %}{% endif %}</p>
-  <ul class="ubicar-lista">
+  <p class="form-ayuda">Si una no muestra un riesgo ni sirve para el mapa, toca «Irrelevante». Sale de la lista cuando lo dicen {{ marcas_irrelevante }} personas.</p>
+  <ul class="ubicar-lista" data-irrelevantes>
     {% for p in pendientes %}
-    <li>
+    <li data-id="{{ p.id_publico }}">
       <a class="ubicar-tarjeta" href="{% url 'reportes:ubicar' p.id_publico %}">
         {% if p.foto %}<img src="{{ p.foto.url }}" alt="Foto por ubicar" loading="lazy">{% else %}<span class="ubicar-sin-foto" aria-hidden="true"><svg><use href="#i-ubicar"/></svg></span>{% endif %}
         <span class="ubicar-datos">
@@ -25,6 +26,7 @@
           {% if p.ya_la_ubique %}<span class="ubicar-mia">Ya la ubicaste · puedes corregir</span>{% endif %}
         </span>
       </a>
+      <button type="button" class="ubicar-irrelevante" data-irrelevante="{% url 'reportes:ubicar_irrelevante' p.id_publico %}">Irrelevante</button>
     </li>
     {% empty %}
     <li class="vacio">Ahora no hay fotos por ubicar. Gracias a quienes ayudaron.</li>
@@ -43,4 +45,5 @@
   <p class="ficha-pie">Las fotos y los textos vienen de grupos de WhatsApp de la emergencia. Aquí solo se ve la foto, la hora y el texto sin nombres ni teléfonos. Las fotos con personas en primer plano o con menores no salen aquí: las revisa coordinación. Si ves algo que no debería estar, escríbenos desde <a href="/privacidad">privacidad</a>.</p>
   {% include "parciales/firma.html" %}
 </main>
+<script src="{% propio 'mapa/irrelevante.js' %}"></script>
 {% endblock %}
