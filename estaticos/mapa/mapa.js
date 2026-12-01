@@ -268,12 +268,13 @@
     const fila = e.target.closest('[data-abrir-ficha]');
     if (fila) centrarEn([Number(fila.dataset.lon), Number(fila.dataset.lat)]);
   });
-  // ── Corregir la ubicación de un reporte (solo coordinación: el botón solo sale con sesión) ──
+  // ── Corregir la ubicación de un reporte. Cualquiera propone; coordinación lo mueve al momento y, si no,
+  //    se mueve cuando coinciden varias personas (reportes/reglas.py, proponer_otro_lugar). ──
   const mira = document.createElement('div');
   mira.className = 'corregir-mira'; mira.hidden = true;
   const barraCorregir = document.createElement('div');
   barraCorregir.className = 'corregir-barra'; barraCorregir.hidden = true;
-  barraCorregir.innerHTML = '<p>Mueve el mapa hasta que la mira quede en el lugar correcto.</p>'
+  barraCorregir.innerHTML = '<p>Mueve el mapa hasta que la mira quede donde de verdad fue.</p>'
     + '<div><button type="button" class="boton lleno" data-guardar-ubicacion>Guardar aquí</button>'
     + '<button type="button" class="boton" data-cancelar-ubicacion>Cancelar</button></div>';
   mapa.getContainer().append(mira, barraCorregir);

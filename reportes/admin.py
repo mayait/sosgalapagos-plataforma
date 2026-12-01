@@ -41,14 +41,45 @@ class DocumentoEnLinea(admin.TabularInline):
         return format_html('<a href="{}" target="_blank" rel="noopener">Abrir el PDF</a>', reverse("reportes:documento", args=[obj.pk]))
 
 
+class MarcaEnLinea(admin.TabularInline):
+    """Quién dijo «Irrelevante» (o «otra ubicación»): solo la huella, nunca un número."""
+
+    model = Marca
+    extra = 0
+    can_delete = False
+    fields = ("tipo", "punto", "de_coordinacion", "aplicada", "creada_en")
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Reporte)
 class ReporteAdmin(admin.GISModelAdmin):
-    list_display = ("id_publico", "titulo", "tipo", "gravedad", "estado", "contenido_visible", "zona", "visto_en", "vence_en", "fuente")
-    list_filter = ("estado", "tipo__clase", "tipo", "gravedad", "fuente", "contenido_visible")
+    list_display = ("id_publico", "titulo", "tipo", "gravedad", "estado", "contenido_visible", "irrelevante", "movido", "zona", "visto_en", "vence_en", "fuente")
+    list_filter = ("estado", "tipo__clase", "tipo", "gravedad", "fuente", "contenido_visible", "irrelevante")
     search_fields = ("id_publico", "titulo", "nota")
-    readonly_fields = ("id_publico", "vence_en", "huella", "creado_en", "cerrado_en", "motivo_cierre")
-    inlines = [DocumentoEnLinea, FotoEnLinea, ConfirmacionEnLinea]
-    actions = ["verificar", "ocultar_contenido", "publicar_contenido", "avisar", "cerrar"]
+    readonly_fields = ("id_publico", "vence_en", "huella", "creado_en", "cerrado_en", "motivo_cierre", "punto_original_txt")
+    inlines = [DocumentoEnLinea, FotoEnLinea, ConfirmacionEnLinea, MarcaEnLinea]
+    actions = ["verificar", "ocultar_contenido", "publicar_contenido", "avisar", "cerrar", "devolver_al_mapa", "volver_al_punto_original"]
+
+    @admin.display(description="movido", boolean=True)
+    def movido(self, r):
+        return r.punto_original is not None
+
+    @admin.display(description="punto original")
+    def punto_original_txt(self, r):
+        return f"{r.punto_original.y:.6f}, {r.punto_original.x:.6f}" if r.punto_original else "— (nunca se movió)"
+
+    @admin.action(description="Devolver al mapa (deshace «Irrelevante»)")
+    def devolver_al_mapa(self, request, queryset):
+        for reporte in queryset.filter(irrelevante=True):
+            reglas.devolver_al_mapa(reporte)
+
+    @admin.action(description="Volver al punto original (deshace «Corregir ubicación»)")
+    def volver_al_punto_original(self, request, queryset):
+        for reporte in queryset.filter(punto_original__isnull=False):
+            reglas.volver_al_punto_original(reporte)
 
     # Un reporte nunca se borra: se cierra y queda en el archivo.
     def has_delete_permission(self, request, obj=None):
@@ -124,19 +155,6 @@ class UbicacionEnLinea(admin.TabularInline):
     @admin.display(description="punto")
     def punto_txt(self, u):
         return f"{u.punto.y:.5f}, {u.punto.x:.5f}"
-
-
-class MarcaEnLinea(admin.TabularInline):
-    """Quién dijo «Irrelevante» (o «otra ubicación»): solo la huella, nunca un número."""
-
-    model = Marca
-    extra = 0
-    can_delete = False
-    fields = ("tipo", "punto", "de_coordinacion", "aplicada", "creada_en")
-    readonly_fields = fields
-
-    def has_add_permission(self, request, obj=None):
-        return False
 
 
 @admin.register(Marca)

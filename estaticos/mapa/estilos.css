@@ -817,6 +817,8 @@ textarea.nota { width: 100%; min-height: 64px; padding: 10px 12px; border: 2px s
 .lluvia-mapa-caja { width: 100%; margin: 6px 0 10px; border-radius: 14px; overflow: hidden; }
 
 /* Corregir la ubicación de un reporte (coordinación) */
+.ficha-corregir { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 8px; }
+.ficha-corregir .boton { min-height: 44px; }
 .ficha-coordinacion { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 8px; }
 .ficha-coordinacion a.boton { text-decoration: none; text-align: center; }
 .corregir-mira { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border: 3px solid #E11B22;

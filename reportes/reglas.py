@@ -224,10 +224,10 @@ def devolver_a_la_cola(item):
     if item.estado != EstadoUbicar.DESCARTADO or not clasificacion.pop("guardada", False):
         return False  # una foto repetida o descartada a mano no se devuelve por aquí
     anterior = clasificacion.pop("estado_anterior", None) or EstadoUbicar.PENDIENTE
-    # Las marcas «Irrelevante» de antes ya no cuentan: coordinación decidió que sí vale.
-    clasificacion["devuelta_en"] = timezone.now().isoformat()
     item.estado, item.motivo_revision, item.clasificacion = anterior, "", clasificacion
     item.save(update_fields=["estado", "motivo_revision", "clasificacion"])
+    # Las marcas «Irrelevante» de antes ya no cuentan: coordinación decidió que sí vale.
+    item.marcas.filter(tipo=TipoMarca.IRRELEVANTE).update(vigente=False)
     return True
 
 
@@ -492,7 +492,10 @@ def aprobar_por_ubicar(item):
     return item
 
 
-# ── Marcas: «Irrelevante» (y, en los puntos del mapa, «otra ubicación») ─────
+# ── Marcas: «Irrelevante» y «otra ubicación» (cola y puntos del mapa) ───────
+# Una sola mecánica para «Ayúdanos a ubicar» y para los puntos del mapa. Una persona anónima nunca
+# cambia nada para todos: cuenta coordinación (sesión del admin) o el acuerdo de varias personas.
+# Nada se borra ni se pisa: las marcas quedan, y cada cambio se deshace desde el admin.
 def huella_de_red(ip):
     """Resumen con clave de la IP, recortado: no permite volver a la IP. Solo para topes por red."""
     if not ip:
@@ -516,51 +519,145 @@ def personas_que_cuentan(marcas):
 
 @dataclass
 class ResultadoMarca:
-    aplicada: bool = False   # con esta marca el elemento salió de la cola (o del mapa)
+    aplicada: bool = False   # con esta marca el cambio se hizo para todos
     ya: bool = False         # esta persona ya lo había marcado
     faltan: int = 0
     error: str = ""
+    revisa_coordinacion: bool = False  # un punto de coordinación o de una institución: lo decide coordinación
+
+
+def _demasiadas(huella, red, ahora):
+    recientes = Marca.objects.filter(creada_en__gt=ahora - timedelta(hours=1))
+    return recientes.filter(huella=huella).count() >= settings.LIMITE_MARCAS_HORA or (
+        bool(red) and recientes.filter(red=red).count() >= settings.LIMITE_MARCAS_RED_HORA
+    )
+
+
+ERROR_TOPE = "Ya marcaste muchas en la última hora. Gracias. Puedes seguir en un rato."
+ERROR_TELEFONO = "No pudimos reconocer este teléfono. Recarga la página y vuelve a intentarlo."
+
+
+def _solo_coordinacion(reporte):
+    """Los puntos que publicó coordinación o una institución no los cambia el acuerdo anónimo: se anota y los revisa coordinación."""
+    return reporte is not None and reporte.fuente in (Fuente.COORDINADOR, Fuente.INSTITUCION)
 
 
 @transaction.atomic
-def marcar_irrelevante(*, huella, red="", de_coordinacion=False, por_ubicar=None, ahora=None):
-    """Alguien dice que un elemento de «Ayúdanos a ubicar» no sirve ubicarlo.
+def marcar_irrelevante(*, huella, red="", de_coordinacion=False, por_ubicar=None, reporte=None, ahora=None):
+    """Alguien dice que un elemento no revela un riesgo ni mejora el mapa.
 
-    Nunca borra: guarda la marca. El elemento sale de la cola pública (guardar_sin_ubicar, que se
-    deshace) cuando lo marca coordinación o MARCAS_IRRELEVANTE teléfonos distintos (de una misma red
-    cuentan como mucho MARCAS_POR_RED).
+    Nunca borra: guarda la marca. Sale de la cola (guardar_sin_ubicar) o del mapa (Reporte.irrelevante)
+    cuando lo marca coordinación o MARCAS_IRRELEVANTE teléfonos distintos (de una misma red cuentan
+    como mucho MARCAS_POR_RED). Se deshace desde el admin; al deshacer, las marcas dejan de contar.
     """
     ahora = ahora or timezone.now()
     if not huella:
-        return ResultadoMarca(error="No pudimos reconocer este teléfono. Recarga la página y vuelve a intentarlo.")
-    item = PorUbicar.objects.select_for_update().get(pk=por_ubicar.pk)
-    if item.estado != EstadoUbicar.PENDIENTE:
-        return ResultadoMarca(ya=True)
-    hace_una_hora = ahora - timedelta(hours=1)
-    if not de_coordinacion:
-        recientes = Marca.objects.filter(creada_en__gt=hace_una_hora)
-        if recientes.filter(huella=huella).count() >= settings.LIMITE_MARCAS_HORA or (
-            red and recientes.filter(red=red).count() >= settings.LIMITE_MARCAS_RED_HORA
-        ):
-            return ResultadoMarca(error="Ya marcaste muchas en la última hora. Gracias. Puedes seguir en un rato.")
+        return ResultadoMarca(error=ERROR_TELEFONO)
+    if por_ubicar is not None:
+        objeto = PorUbicar.objects.select_for_update().get(pk=por_ubicar.pk)
+        if objeto.estado != EstadoUbicar.PENDIENTE:
+            return ResultadoMarca(ya=True)
+        filtro = {"por_ubicar": objeto}
+    else:
+        objeto = Reporte.objects.select_for_update().get(pk=reporte.pk)
+        if objeto.irrelevante:
+            return ResultadoMarca(ya=True)
+        filtro = {"reporte": objeto}
+    if not de_coordinacion and _demasiadas(huella, red, ahora):
+        return ResultadoMarca(error=ERROR_TOPE)
     marca, nueva = Marca.objects.get_or_create(
-        por_ubicar=item, tipo=TipoMarca.IRRELEVANTE, huella=huella, defaults={"red": red, "de_coordinacion": de_coordinacion}
+        **filtro, tipo=TipoMarca.IRRELEVANTE, huella=huella, vigente=True, defaults={"red": red, "de_coordinacion": de_coordinacion}
     )
-    marcas = item.marcas.filter(tipo=TipoMarca.IRRELEVANTE).order_by("creada_en")
-    devuelta = (item.clasificacion or {}).get("devuelta_en")
-    if devuelta:
-        from datetime import datetime
-
-        marcas = marcas.filter(creada_en__gt=datetime.fromisoformat(devuelta))
-    marcas = list(marcas)
+    marcas = list(Marca.objects.filter(**filtro, tipo=TipoMarca.IRRELEVANTE, vigente=True).order_by("creada_en"))
     personas = personas_que_cuentan(marcas)
-    if not (de_coordinacion or len(personas) >= settings.MARCAS_IRRELEVANTE):
-        return ResultadoMarca(ya=not nueva, faltan=settings.MARCAS_IRRELEVANTE - len(personas))
+    solo_coordinacion = _solo_coordinacion(reporte)
+    if not (de_coordinacion or (not solo_coordinacion and len(personas) >= settings.MARCAS_IRRELEVANTE)):
+        faltan = 0 if solo_coordinacion else settings.MARCAS_IRRELEVANTE - len(personas)
+        return ResultadoMarca(ya=not nueva, faltan=faltan, revisa_coordinacion=solo_coordinacion)
     motivo = "marcada «Irrelevante» por coordinación" if de_coordinacion else f"marcada «Irrelevante» por {len(personas)} personas"
-    guardar_sin_ubicar(item, motivo)
+    if por_ubicar is not None:
+        guardar_sin_ubicar(objeto, motivo)
+    else:
+        objeto.irrelevante = True
+        objeto.save(update_fields=["irrelevante"])
     contadas = [marca.pk] if de_coordinacion else [m.pk for m in marcas if m.huella in personas]
     Marca.objects.filter(pk__in=contadas).update(aplicada=True)
     return ResultadoMarca(aplicada=True, ya=not nueva)
+
+
+def devolver_al_mapa(reporte):
+    """Deshace «Irrelevante» en un punto del mapa. Las marcas de antes dejan de contar."""
+    if not reporte.irrelevante:
+        return False
+    reporte.irrelevante = False
+    reporte.save(update_fields=["irrelevante"])
+    reporte.marcas.filter(tipo=TipoMarca.IRRELEVANTE).update(vigente=False)
+    return True
+
+
+def _mover(reporte, punto):
+    from zonas.models import zona_de
+
+    if reporte.punto_original is None:
+        reporte.punto_original = reporte.punto  # el original nunca se pisa
+    reporte.punto = punto
+    reporte.zona = zona_de(punto)
+    reporte.save(update_fields=["punto", "punto_original", "zona"])
+
+
+@transaction.atomic
+def proponer_otro_lugar(reporte, punto, *, huella, red="", de_coordinacion=False, ahora=None):
+    """Alguien dice que un punto del mapa está en otro lugar y lo pone donde de verdad fue.
+
+    - Coordinación: se mueve al momento.
+    - Cualquiera: queda como propuesta (una por teléfono; si vuelve a marcar, se corrige la suya).
+      El punto se mueve cuando CORREGIR_COINCIDENCIAS teléfonos distintos (de una misma red cuentan
+      como mucho MARCAS_POR_RED) lo ponen a menos de CORREGIR_METROS de esta propuesta. Queda en el
+      medio de las que coinciden. Los puntos de coordinación o de una institución solo los mueve
+      coordinación.
+    - El punto con que llegó queda en punto_original y se restaura desde el admin.
+    """
+    ahora = ahora or timezone.now()
+    if not huella:
+        return ResultadoMarca(error=ERROR_TELEFONO)
+    reporte = Reporte.objects.select_for_update().get(pk=reporte.pk)
+    if not de_coordinacion and _demasiadas(huella, red, ahora):
+        return ResultadoMarca(error=ERROR_TOPE)
+    marca, nueva = Marca.objects.update_or_create(
+        reporte=reporte, tipo=TipoMarca.UBICACION, huella=huella, vigente=True,
+        defaults={"punto": punto, "red": red, "de_coordinacion": de_coordinacion},
+    )
+    if de_coordinacion:
+        _mover(reporte, punto)
+        Marca.objects.filter(pk=marca.pk).update(aplicada=True)
+        reporte.marcas.filter(tipo=TipoMarca.UBICACION, vigente=True).update(vigente=False)
+        return ResultadoMarca(aplicada=True)
+    if _solo_coordinacion(reporte):
+        return ResultadoMarca(ya=not nueva, revisa_coordinacion=True)
+    cerca = [m for m in reporte.marcas.filter(tipo=TipoMarca.UBICACION, vigente=True).order_by("creada_en")
+             if m.punto and _metros(m.punto, punto) <= settings.CORREGIR_METROS]
+    personas = personas_que_cuentan(cerca)
+    if len(personas) < settings.CORREGIR_COINCIDENCIAS:
+        return ResultadoMarca(ya=not nueva, faltan=settings.CORREGIR_COINCIDENCIAS - len(personas))
+    contadas = [m for m in cerca if m.huella in personas]
+    _mover(reporte, _centro([m.punto for m in contadas]))
+    Marca.objects.filter(pk__in=[m.pk for m in contadas]).update(aplicada=True)
+    # Para otro cambio hace falta un acuerdo nuevo.
+    reporte.marcas.filter(tipo=TipoMarca.UBICACION, vigente=True).update(vigente=False)
+    return ResultadoMarca(aplicada=True, ya=not nueva)
+
+
+def volver_al_punto_original(reporte):
+    """Deshace las correcciones de ubicación: el punto vuelve a donde llegó. Las marcas quedan de historial."""
+    if reporte.punto_original is None:
+        return False
+    from zonas.models import zona_de
+
+    reporte.punto, reporte.punto_original = reporte.punto_original, None
+    reporte.zona = zona_de(reporte.punto)
+    reporte.save(update_fields=["punto", "punto_original", "zona"])
+    reporte.marcas.filter(tipo=TipoMarca.UBICACION).update(vigente=False)
+    return True
 
 
 def cuenta_por_ubicar():

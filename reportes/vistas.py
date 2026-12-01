@@ -239,12 +239,31 @@ def ficha(request, id_publico):
     return render(request, plantilla, {**_contexto_ficha(reporte), "compartir": _compartir(request, reporte)})
 
 
+def _ficha_con_mensaje(request, reporte, mensaje, nuevo):
+    reporte = Reporte.objects.select_related("tipo", "zona").get(pk=reporte.pk)
+    respuesta = render(request, "parciales/ficha.html", _contexto_ficha(reporte, mensaje=mensaje))
+    respuesta["HX-Trigger"] = "reportes-cambiaron"
+    return _con_galleta(respuesta, nuevo)
+
+
+def _registro_admin(request, reporte, mensaje):
+    from django.contrib.admin.models import CHANGE, LogEntry
+    from django.contrib.contenttypes.models import ContentType
+
+    LogEntry.objects.create(
+        user=request.user, content_type=ContentType.objects.get_for_model(Reporte), object_id=str(reporte.pk),
+        object_repr=str(reporte)[:200], action_flag=CHANGE, change_message=mensaje)
+
+
 @require_POST
 def mover(request, id_publico):
-    """Coordinación corrige la ubicación de un reporte desde el mapa. Queda en el historial del admin."""
-    if not (request.user.is_authenticated and request.user.is_staff):
-        raise Http404
-    reporte = get_object_or_404(Reporte, id_publico=id_publico)
+    """«Corregir ubicación»: cualquiera propone dónde fue de verdad; coordinación lo mueve al momento.
+
+    La regla está en reglas.proponer_otro_lugar. El punto original nunca se pisa (Reporte.punto_original).
+    """
+    reporte = get_object_or_404(Reporte.objects.del_mapa(), id_publico=id_publico)
+    huella, nuevo = _huella(request)
+    de_coordinacion = request.user.is_authenticated and request.user.is_staff
     try:
         lat, lon = float(request.POST["lat"]), float(request.POST["lon"])
     except (KeyError, ValueError):
@@ -252,20 +271,39 @@ def mover(request, id_publico):
     if not (-2 <= lat <= 2 and -93 < lon < -88):
         return HttpResponse("La ubicación queda fuera de Galápagos.", status=400)
     antes = (reporte.punto.y, reporte.punto.x)
-    reporte.punto = Point(lon, lat, srid=4326)
-    reporte.zona = zona_de(reporte.punto)
-    reporte.save(update_fields=["punto", "zona"])
-    from django.contrib.admin.models import CHANGE, LogEntry
-    from django.contrib.contenttypes.models import ContentType
+    r = reglas.proponer_otro_lugar(reporte, Point(lon, lat, srid=4326), huella=huella, red=_red(request), de_coordinacion=de_coordinacion)
+    if r.error:
+        mensaje = r.error
+    elif de_coordinacion:
+        _registro_admin(request, reporte, f"Ubicación corregida en el mapa: de {antes[0]:.6f}, {antes[1]:.6f} a {lat:.6f}, {lon:.6f}")
+        mensaje = "Ubicación corregida."
+    elif r.aplicada:
+        mensaje = "Gracias. Con tu marca coinciden varias personas: el punto ya está en el lugar nuevo."
+    elif r.revisa_coordinacion:
+        mensaje = "Gracias. Este punto lo publicó coordinación: lo revisamos con tu marca."
+    else:
+        mensaje = f"Gracias. El punto se mueve cuando {r.faltan} persona{'s' if r.faltan != 1 else ''} más lo pongan en el mismo sitio."
+    return _ficha_con_mensaje(request, reporte, mensaje, nuevo)
 
-    LogEntry.objects.create(
-        user=request.user, content_type=ContentType.objects.get_for_model(Reporte), object_id=str(reporte.pk),
-        object_repr=str(reporte)[:200], action_flag=CHANGE,
-        change_message=f"Ubicación corregida en el mapa: de {antes[0]:.6f}, {antes[1]:.6f} a {lat:.6f}, {lon:.6f}")
-    reporte = Reporte.objects.select_related("tipo", "zona").get(pk=reporte.pk)
-    respuesta = render(request, "parciales/ficha.html", _contexto_ficha(reporte, mensaje="Ubicación corregida."))
-    respuesta["HX-Trigger"] = "reportes-cambiaron"
-    return respuesta
+
+@require_POST
+def reporte_irrelevante(request, id_publico):
+    """«Irrelevante» en un punto del mapa: la misma mecánica que en la cola (reglas.marcar_irrelevante)."""
+    reporte = get_object_or_404(Reporte.objects.del_mapa(), id_publico=id_publico)
+    huella, nuevo = _huella(request)
+    de_coordinacion = request.user.is_authenticated and request.user.is_staff
+    r = reglas.marcar_irrelevante(huella=huella, red=_red(request), de_coordinacion=de_coordinacion, reporte=reporte)
+    if r.error:
+        mensaje = r.error
+    elif r.aplicada:
+        if de_coordinacion:
+            _registro_admin(request, reporte, "Marcado «Irrelevante» desde el mapa: sale del mapa")
+        mensaje = "Gracias. El punto sale del mapa."
+    elif r.revisa_coordinacion:
+        mensaje = "Gracias. Este punto lo publicó coordinación: lo revisamos con tu marca."
+    else:
+        mensaje = f"Gracias. Sale del mapa si lo dicen {r.faltan} persona{'s' if r.faltan != 1 else ''} más."
+    return _ficha_con_mensaje(request, reporte, mensaje, nuevo)
 
 
 @require_GET

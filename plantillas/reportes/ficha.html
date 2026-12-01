@@ -13,5 +13,9 @@
 {% block guiones %}
 <script src="{% static 'terceros/htmx.min.js' %}"></script>
 <script src="{% propio 'mapa/comun.js' %}"></script>
-<script>document.addEventListener('click', e => { if (e.target.closest('[data-cerrar-ficha]')) location.href = '{% url "reportes:mapa" %}'; });</script>
+<script>document.addEventListener('click', e => {
+  if (e.target.closest('[data-cerrar-ficha]')) location.href = '{% url "reportes:mapa" %}';
+  // Corregir la ubicación se hace sobre el mapa: lleva al punto en el mapa.
+  if (e.target.closest('[data-corregir-ubicacion]')) location.href = '{% url "reportes:mapa" %}?r={{ r.id_publico }}';
+});</script>
 {% endblock %}

@@ -170,8 +170,9 @@ class ReporteQuerySet(models.QuerySet):
         return self.del_mapa().exclude(estado=Estado.CERRADO).filter(vence_en__gt=ahora)
 
     def del_mapa(self):
-        """Lo que puede salir en el mapa. El historial de la coordinación anterior no: solo va en la línea del tiempo."""
-        return self.exclude(fuente=Fuente.ANTERIOR)
+        """Lo que puede salir en el mapa. El historial de la coordinación anterior no: solo va en la línea del tiempo.
+        Tampoco lo marcado «Irrelevante» (por coordinación o por varias personas): se devuelve desde el admin."""
+        return self.exclude(fuente=Fuente.ANTERIOR).exclude(irrelevante=True)
 
     def historial(self):
         """El historial de la coordinación anterior (ResponseGrid), para la línea del tiempo."""
@@ -184,6 +185,11 @@ class Reporte(models.Model):
     gravedad = models.CharField(max_length=15, choices=Gravedad, default=Gravedad.CUIDADO)
     profundidad = models.CharField(max_length=15, choices=Profundidad, default=Profundidad.SIN_DATO)
     punto = models.PointField(srid=4326)
+    # El punto con que llegó, antes de la primera corrección («otra ubicación»). Nunca se pisa:
+    # «Volver al punto original» en el admin lo restaura. Vacío si nunca se movió.
+    punto_original = models.PointField(srid=4326, null=True, blank=True, editable=False)
+    # Fuera del mapa y de la línea del tiempo porque no revela un riesgo ni mejora el mapa (reglas.marcar_irrelevante).
+    irrelevante = models.BooleanField("marcado irrelevante", default=False, db_index=True)
     tramo = models.LineStringField(srid=4326, null=True, blank=True, help_text="Tramo de vía. Solo coordinación.")
     precision_m = models.PositiveIntegerField("precisión del GPS (m)", null=True, blank=True)
 
@@ -405,6 +411,9 @@ class Marca(models.Model):
     red = models.CharField("resumen de la red", max_length=16, blank=True, editable=False)
     de_coordinacion = models.BooleanField(default=False)
     aplicada = models.BooleanField("contó para el cambio", default=False)
+    # Deja de contar cuando coordinación deshace el cambio o cuando ya se aplicó (para un cambio nuevo
+    # hace falta un acuerdo nuevo). No se borra.
+    vigente = models.BooleanField(default=True)
     creada_en = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
@@ -412,8 +421,9 @@ class Marca(models.Model):
         verbose_name_plural = "marcas («irrelevante» y «otra ubicación»)"
         ordering = ["-creada_en"]
         constraints = [
-            models.UniqueConstraint(fields=["por_ubicar", "tipo", "huella"], condition=models.Q(por_ubicar__isnull=False), name="una_marca_por_persona_en_ubicar"),
-            models.UniqueConstraint(fields=["reporte", "tipo", "huella"], condition=models.Q(reporte__isnull=False), name="una_marca_por_persona_en_reporte"),
+            # Una marca vigente por persona; las que dejaron de contar quedan de historial.
+            models.UniqueConstraint(fields=["por_ubicar", "tipo", "huella"], condition=models.Q(por_ubicar__isnull=False, vigente=True), name="una_marca_vigente_en_ubicar"),
+            models.UniqueConstraint(fields=["reporte", "tipo", "huella"], condition=models.Q(reporte__isnull=False, vigente=True), name="una_marca_vigente_en_reporte"),
         ]
 
     def __str__(self):
