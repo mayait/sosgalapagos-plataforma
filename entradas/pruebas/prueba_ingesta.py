@@ -131,7 +131,7 @@ def prueba_texto_sin_foto_que_no_revela_riesgo_se_guarda(client, texto):
     r = subir(client, texto=texto)
     assert r.status_code == 200 and r.json()["destino"] == "guardada"
     item = PorUbicar.objects.get()
-    assert item.estado == EstadoUbicar.GUARDADO and item.motivo_revision
+    assert item.estado == EstadoUbicar.DESCARTADO and item.motivo_revision
     assert item not in PorUbicar.objects.publicos()
 
 
@@ -159,7 +159,7 @@ def prueba_guardar_y_devolver_no_borra_nada():
     item = PorUbicar.objects.create(visto_en=timezone.now(), texto="hay un cuarto en arriendo", estado=EstadoUbicar.REVISION)
     assert reglas.guardar_sin_ubicar(item, "prueba")
     item.refresh_from_db()
-    assert item.estado == EstadoUbicar.GUARDADO
+    assert item.estado == EstadoUbicar.DESCARTADO
     assert reglas.devolver_a_la_cola(item)
     item.refresh_from_db()
     assert item.estado == EstadoUbicar.REVISION and PorUbicar.objects.count() == 1
@@ -179,7 +179,7 @@ def prueba_la_orden_de_depurar_ensaya_y_luego_aplica():
     assert malo.estado == EstadoUbicar.PENDIENTE  # el ensayo no cambia nada
     call_command("ubicar_depurar", "--aplicar", stdout=StringIO())
     malo.refresh_from_db(); bueno.refresh_from_db()
-    assert malo.estado == EstadoUbicar.GUARDADO and bueno.estado == EstadoUbicar.PENDIENTE
+    assert malo.estado == EstadoUbicar.DESCARTADO and bueno.estado == EstadoUbicar.PENDIENTE
     call_command("ubicar_depurar", "--devolver", malo.id_publico, stdout=StringIO())
     malo.refresh_from_db()
     assert malo.estado == EstadoUbicar.PENDIENTE

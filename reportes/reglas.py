@@ -117,7 +117,7 @@ def ocultar_numeros(texto):
 # ── Qué vale la pena pedir ubicar ────────────────────────────────────────────
 # Decisión de Julián (1-dic-2026): «Solo ayúdanos a ubicar cosas con foto, o muy relevantes».
 # Un texto sin foto entra solo si nombra un riesgo concreto y un lugar que se puede ubicar.
-# Ante la duda, no entra: se guarda sin pedirlo al público (EstadoUbicar.GUARDADO).
+# Ante la duda, no entra: se guarda sin pedirlo al público (descartada, con «guardada» en la clasificación).
 RIESGO = re.compile(
     r"inund|anega|desbord|encanad|(?<![a-z])canada|quebrada|correntad|crecid|torrent|"
     r"derrumb|desliz|deslave|socav|hundi|grieta|colaps|se cayo|caid[oa]s?(?![a-z])|"
@@ -179,19 +179,20 @@ def guardar_sin_ubicar(item, motivo):
     """Saca un elemento de la cola pública sin borrar nada; devolver_a_la_cola lo deshace."""
     if item.estado not in (EstadoUbicar.PENDIENTE, EstadoUbicar.REVISION):
         return False
-    item.clasificacion = {**(item.clasificacion or {}), "estado_anterior": item.estado}
-    item.estado, item.motivo_revision = EstadoUbicar.GUARDADO, (motivo or "no revela riesgo ni mejora el mapa")[:200]
+    item.clasificacion = {**(item.clasificacion or {}), "guardada": True, "estado_anterior": item.estado}
+    item.estado, item.motivo_revision = EstadoUbicar.DESCARTADO, (motivo or "no revela riesgo ni mejora el mapa")[:200]
     item.save(update_fields=["estado", "motivo_revision", "clasificacion"])
     return True
 
 
 def devolver_a_la_cola(item):
     """Deshace guardar_sin_ubicar: vuelve al estado que tenía (pendiente o en revisión)."""
-    if item.estado != EstadoUbicar.GUARDADO:
-        return False
-    anterior = (item.clasificacion or {}).get("estado_anterior") or EstadoUbicar.PENDIENTE
-    item.estado, item.motivo_revision = anterior, ""
-    item.save(update_fields=["estado", "motivo_revision"])
+    clasificacion = dict(item.clasificacion or {})
+    if item.estado != EstadoUbicar.DESCARTADO or not clasificacion.pop("guardada", False):
+        return False  # una foto repetida o descartada a mano no se devuelve por aquí
+    anterior = clasificacion.pop("estado_anterior", None) or EstadoUbicar.PENDIENTE
+    item.estado, item.motivo_revision, item.clasificacion = anterior, "", clasificacion
+    item.save(update_fields=["estado", "motivo_revision", "clasificacion"])
     return True
 
 

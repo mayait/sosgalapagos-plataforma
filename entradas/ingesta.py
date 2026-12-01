@@ -144,8 +144,8 @@ def recibir(datos, archivo=None, ahora=None):
         if item.estado in (EstadoUbicar.PENDIENTE, EstadoUbicar.REVISION):
             vale, porque = reglas.vale_ubicar(texto=texto, tiene_foto=bool(foto), clasificacion=clasificacion, pista=item.pista)
             if not vale:
-                item.clasificacion = {**clasificacion, "estado_anterior": item.estado}
-                item.estado, item.motivo_revision = EstadoUbicar.GUARDADO, porque
+                item.clasificacion = {**clasificacion, "guardada": True, "estado_anterior": item.estado}
+                item.estado, item.motivo_revision = EstadoUbicar.DESCARTADO, porque
         item.save()
         return {"ya": False, "destino": _destino(item), "id": item.id_publico}
 
@@ -167,9 +167,7 @@ def _destino(item):
     if item.estado == EstadoUbicar.REVISION:
         return "revision"
     if item.estado == EstadoUbicar.DESCARTADO:
-        return "repetida"
-    if item.estado == EstadoUbicar.GUARDADO:
-        return "guardada"
+        return "guardada" if (item.clasificacion or {}).get("guardada") else "repetida"
     return "mapa" if item.reporte_id else "ubicar"
 
 
