@@ -65,16 +65,16 @@ def prueba_situacion_hoy_no_sale_con_lineas_vencidas(client):
     assert "Situación hoy" in pagina and "Hay agua en el coliseo." in pagina and "Ya no vale." not in pagina
 
 
-def prueba_organizaciones_con_donar_primero_y_patitas_con_su_cuenta(client):
+def prueba_solo_se_dona_por_la_usfq(client):
     pagina = client.get("/").content.decode()
     usfq = pagina.index("USFQ Galápagos · Galápagos Science Center")
     mas = pagina.index("Más organizaciones (")
-    assert usfq < mas and "Donar ↗" in pagina
+    assert usfq < mas and pagina.count("Donar ↗") == 1 and "btnpagos.usfq.edu.ec" in pagina
     assert pagina.index("Fundación Charles Darwin") > mas  # sin canal de donación: plegada
     assert "Ayuda para mascotas (4)" in pagina
-    # Julián autorizó publicar la cuenta de Patitas Galapagueñas (23-nov-2026).
-    assert "2203496066" in pagina and "Banco Pichincha" in pagina
-    assert "No dones a cuentas personales" not in pagina
+    # Desde el 17-dic-2026 no se publican PayPal ni cuentas de terceros (Norton marcaba el sitio como phishing).
+    for texto in ("paypal.me", "2203496066", "Banco Pichincha", "8243689", "Banco del Pacífico"):
+        assert texto not in pagina, texto
 
 
 def prueba_qr_solo_en_computadora(client):
