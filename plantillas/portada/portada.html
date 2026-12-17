@@ -164,7 +164,7 @@
         {% if mascotas %}
         <details class="pt-plegado" id="mascotas">
           <summary>Ayuda para mascotas ({{ mascotas|length }})</summary>
-          <p class="pt-nota">Los perros y gatos de las familias damnificadas también lo perdieron todo. Hace falta alimento, collares, correas, transportadoras, toallas y dinero. Estas organizaciones de Santa Cruz los cuidan, y los datos para donar nos los pasaron ellas mismas.</p>
+          <p class="pt-nota">Los perros y gatos de las familias damnificadas también lo perdieron todo. Hace falta alimento, collares, correas, transportadoras y toallas. Estas organizaciones de Santa Cruz los cuidan: escríbeles por sus canales para saber qué necesitan.</p>
           <ul class="pt-orgs">{% for o in mascotas %}{% include "portada/organizacion.html" %}{% endfor %}</ul>
         </details>
         {% endif %}
