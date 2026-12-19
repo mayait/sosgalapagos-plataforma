@@ -1,8 +1,9 @@
 /* SOS Galápagos · © 2026 Universidad San Francisco de Quito (USFQ) · Autor: Julián Maya <jamaya@usfq.edu.ec>
    Licencia Apache 2.0 (ver LICENSE y NOTICE): puede reutilizarse dando crédito. */
 /* «Irrelevante» en «Ayúdanos a ubicar»: un toque y el elemento se le quita de la vista a quien lo marcó.
-   El servidor guarda la marca y lo saca de la cola para todos solo cuando lo marca coordinación o
-   varias personas distintas (reportes/reglas.py, marcar_irrelevante). Nunca se borra nada. */
+   El servidor guarda la marca y lo saca de la cola para todos cuando lo marca coordinación o
+   MARCAS_IRRELEVANTE personas (hoy, una; reportes/reglas.py, marcar_irrelevante). Nunca se borra
+   nada: coordinación lo devuelve desde el admin. */
 (function () {
   'use strict';
   const CLAVE = 'sos-irrelevantes';

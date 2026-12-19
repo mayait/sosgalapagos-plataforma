@@ -213,10 +213,12 @@ LIMITE_UBICAR_HORA = 40        # propuestas por dispositivo y hora
 
 # ── Marcas «Irrelevante» y «otra ubicación» (PRELIMINARES; ver reportes/reglas.py, marcar) ──
 # Un elemento sale de la cola (o del mapa) cuando lo marcan MARCAS_IRRELEVANTE teléfonos distintos,
-# o en cuanto lo marca alguien de coordinación. De una misma red (misma IP, con resumen) cuentan como
-# mucho MARCAS_POR_RED: en Galápagos muchos teléfonos salen por la misma IP de la operadora, así que
-# la red no sirve para contar personas, pero sí para que una sola casa no vacíe la cola.
-MARCAS_IRRELEVANTE = 3
+# o en cuanto lo marca alguien de coordinación. Desde el 18-dic-2026 basta un teléfono (Julián): la
+# marca se guarda y coordinación lo devuelve desde el admin. Para mover un punto, de una misma red
+# (misma IP, con resumen) cuentan como mucho MARCAS_POR_RED: en Galápagos muchos teléfonos salen por
+# la misma IP de la operadora, así que la red no sirve para contar personas, pero sí para que una sola
+# casa no decida sola.
+MARCAS_IRRELEVANTE = 1
 MARCAS_POR_RED = 2
 LIMITE_MARCAS_HORA = 30         # marcas por teléfono y hora
 LIMITE_MARCAS_RED_HORA = 120    # marcas por red y hora

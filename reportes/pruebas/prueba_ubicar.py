@@ -185,44 +185,45 @@ def irrelevante(client, item, ip="1.1.1.1"):
     return client.post(f"/riesgos/ubicar/{item.id_publico}/irrelevante/", headers={"CF-Connecting-IP": ip})
 
 
-def prueba_una_persona_no_saca_nada_de_la_cola(client):
+def prueba_una_persona_la_saca_de_la_cola_sin_borrarla(client):
+    """Basta una marca (Julián, 18-dic-2026). Se guarda la marca y coordinación la devuelve."""
+    from django.test import Client
     from reportes.models import Marca
 
     item = por_ubicar()
     r = irrelevante(client, item)
-    assert r.status_code == 200 and r.json() == {"marcada": True, "aplicada": False, "faltan": 2}
-    irrelevante(client, item)  # la misma persona otra vez no suma
-    item.refresh_from_db()
-    assert item.estado == EstadoUbicar.PENDIENTE and Marca.objects.count() == 1
-    marca = Marca.objects.get()
-    assert marca.huella and marca.red and "1.1.1.1" not in marca.red  # la IP nunca se guarda en claro
-
-
-def prueba_tres_personas_la_sacan_sin_borrarla(client):
-    from django.test import Client
-
-    item = por_ubicar()
-    for i in range(3):
-        r = irrelevante(Client(), item, ip=f"10.0.0.{i}")
-    assert r.json()["aplicada"]
+    assert r.status_code == 200 and r.json() == {"marcada": True, "aplicada": True, "faltan": 0}
     item.refresh_from_db()
     assert item.estado == EstadoUbicar.DESCARTADO and item not in PorUbicar.objects.publicos()
+    assert "1 persona" in item.motivo_revision and "1 personas" not in item.motivo_revision
     assert item.id_publico not in client.get("/riesgos/ubicar/").content.decode()
-    # Coordinación la devuelve y las marcas viejas ya no cuentan.
+    assert PorUbicar.objects.filter(pk=item.pk).exists()  # nada se borra
+    marca = Marca.objects.get()
+    assert marca.aplicada and marca.huella and marca.red and "1.1.1.1" not in marca.red  # la IP nunca en claro
+    # Coordinación la devuelve; las marcas viejas ya no cuentan, pero una marca nueva la vuelve a sacar.
     assert reglas.devolver_a_la_cola(item)
-    irrelevante(Client(), item, ip="10.0.0.9")
     item.refresh_from_db()
-    assert item.estado == EstadoUbicar.PENDIENTE
+    assert item.estado == EstadoUbicar.PENDIENTE and not Marca.objects.filter(vigente=True).exists()
+    assert irrelevante(Client(), item, ip="10.0.0.9").json()["aplicada"]
+    item.refresh_from_db()
+    assert item.estado == EstadoUbicar.DESCARTADO
 
 
-def prueba_una_misma_red_no_vacia_la_cola(client, settings):
+def prueba_con_umbral_mayor_cuenta_personas_y_redes(client, settings):
+    """Si se vuelve a subir MARCAS_IRRELEVANTE, una persona sola no basta y una red cuenta como mucho MARCAS_POR_RED."""
     from django.test import Client
 
+    settings.MARCAS_IRRELEVANTE = 3
     item = por_ubicar()
-    for _ in range(5):
-        irrelevante(Client(), item, ip="200.1.1.1")  # cinco teléfonos detrás de la misma IP
+    assert irrelevante(client, item).json() == {"marcada": True, "aplicada": False, "faltan": 2}
+    irrelevante(client, item)  # la misma persona otra vez no suma
     item.refresh_from_db()
-    assert item.estado == EstadoUbicar.PENDIENTE  # cuentan como mucho MARCAS_POR_RED (2) de 3
+    assert item.estado == EstadoUbicar.PENDIENTE
+    otro = por_ubicar()
+    for _ in range(5):
+        irrelevante(Client(), otro, ip="200.1.1.1")  # cinco teléfonos detrás de la misma IP
+    otro.refresh_from_db()
+    assert otro.estado == EstadoUbicar.PENDIENTE  # cuentan como mucho MARCAS_POR_RED (2) de 3
 
 
 def prueba_coordinacion_la_saca_con_una_marca(client, django_user_model):
