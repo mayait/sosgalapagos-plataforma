@@ -547,8 +547,8 @@ def marcar_irrelevante(*, huella, red="", de_coordinacion=False, por_ubicar=None
     """Alguien dice que un elemento no revela un riesgo ni mejora el mapa.
 
     Nunca borra: guarda la marca. Sale de la cola (guardar_sin_ubicar) o del mapa (Reporte.irrelevante)
-    cuando lo marca coordinación o MARCAS_IRRELEVANTE teléfonos distintos (de una misma red cuentan
-    como mucho MARCAS_POR_RED). Se deshace desde el admin; al deshacer, las marcas dejan de contar.
+    cuando lo marca coordinación o MARCAS_IRRELEVANTE teléfonos distintos (hoy, uno solo; de una misma
+    red cuentan como mucho MARCAS_POR_RED). Se deshace desde el admin; al deshacer, las marcas dejan de contar.
     """
     ahora = ahora or timezone.now()
     if not huella:
@@ -574,7 +574,9 @@ def marcar_irrelevante(*, huella, red="", de_coordinacion=False, por_ubicar=None
     if not (de_coordinacion or (not solo_coordinacion and len(personas) >= settings.MARCAS_IRRELEVANTE)):
         faltan = 0 if solo_coordinacion else settings.MARCAS_IRRELEVANTE - len(personas)
         return ResultadoMarca(ya=not nueva, faltan=faltan, revisa_coordinacion=solo_coordinacion)
-    motivo = "marcada «Irrelevante» por coordinación" if de_coordinacion else f"marcada «Irrelevante» por {len(personas)} personas"
+    motivo = "marcada «Irrelevante» por coordinación" if de_coordinacion else (
+        f"marcada «Irrelevante» por {len(personas)} persona{'s' if len(personas) != 1 else ''}"
+    )
     if por_ubicar is not None:
         guardar_sin_ubicar(objeto, motivo)
     else:

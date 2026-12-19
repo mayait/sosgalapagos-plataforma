@@ -541,21 +541,32 @@ def prueba_propuestas_lejanas_no_coinciden(client):
     assert r.punto_original is None
 
 
-def prueba_irrelevante_saca_el_punto_del_mapa_con_tres_y_se_devuelve(client):
+def prueba_irrelevante_saca_el_punto_del_mapa_con_una_marca_y_se_devuelve(client):
+    """Basta un teléfono (Julián, 18-dic-2026). Nada se borra: coordinación lo devuelve."""
     from reportes import reglas
+    from reportes.models import Marca
     from reportes.models import Reporte as R
 
     r = _reporte_simple()
-    for i in range(2):
-        _otro(f"10.0.2.{i}").post(f"/riesgos/r/{r.id_publico}/irrelevante/")
-    assert R.objects.vivos().filter(pk=r.pk).exists()
-    resp = _otro("10.0.2.9").post(f"/riesgos/r/{r.id_publico}/irrelevante/")
+    resp = _otro("10.0.2.1").post(f"/riesgos/r/{r.id_publico}/irrelevante/")
     assert "sale del mapa" in resp.content.decode()
     assert not R.objects.vivos().filter(pk=r.pk).exists() and not R.objects.del_mapa().filter(pk=r.pk).exists()
+    assert R.objects.filter(pk=r.pk).exists() and Marca.objects.filter(reporte=r, aplicada=True).count() == 1
     r.refresh_from_db()
     assert reglas.devolver_al_mapa(r) and R.objects.vivos().filter(pk=r.pk).exists()
-    _otro("10.0.2.10").post(f"/riesgos/r/{r.id_publico}/irrelevante/")  # las marcas viejas ya no cuentan
-    assert R.objects.vivos().filter(pk=r.pk).exists()
+    assert not Marca.objects.filter(reporte=r, vigente=True).exists()  # las marcas viejas ya no cuentan
+
+
+def prueba_irrelevante_con_umbral_mayor_pide_mas_personas(client, settings):
+    from reportes.models import Reporte as R
+
+    settings.MARCAS_IRRELEVANTE = 3
+    r = _reporte_simple()
+    for i in range(2):
+        resp = _otro(f"10.0.2.{i}").post(f"/riesgos/r/{r.id_publico}/irrelevante/")
+    assert "1 persona más" in resp.content.decode() and R.objects.vivos().filter(pk=r.pk).exists()
+    _otro("10.0.2.9").post(f"/riesgos/r/{r.id_publico}/irrelevante/")
+    assert not R.objects.vivos().filter(pk=r.pk).exists()
 
 
 def prueba_un_punto_de_coordinacion_no_lo_saca_el_publico(client):

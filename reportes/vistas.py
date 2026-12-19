@@ -661,7 +661,7 @@ def ubicar_lista(request):
 
 @require_POST
 def ubicar_irrelevante(request, id_publico):
-    """«Irrelevante»: no sirve ubicarlo. Guarda la marca; sale de la cola con coordinación o con varias personas."""
+    """«Irrelevante»: no sirve ubicarlo. Guarda la marca; sale de la cola con coordinación o con MARCAS_IRRELEVANTE personas."""
     item = get_object_or_404(PorUbicar, id_publico=id_publico)
     huella, nuevo = _huella(request)
     de_coordinacion = request.user.is_authenticated and request.user.is_staff
