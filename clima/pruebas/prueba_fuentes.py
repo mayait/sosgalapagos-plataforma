@@ -339,7 +339,7 @@ def prueba_el_zip_con_todo_junta_mediciones_y_estimaciones(tmp_path):
         assert {"LEEME.txt", "estaciones.csv", "historico_lluvia_diaria.csv", "mediciones/clima_galapagos_2026-11.csv",
                 "estimaciones/nivel_zona.csv", "estimaciones/satelite_goes.csv", "estimaciones/pronostico_publicado.csv"} <= nombres
         assert z.read("mediciones/clima_galapagos_2026-11.csv").decode().splitlines()[1] == "2026-11-21T11:00:00Z,ierse,n1,lluvia_mm,3.2"  # el satélite va aparte
-        assert z.read("estimaciones/nivel_zona.csv").decode().splitlines()[1] == "la-cascada,2026-11-21T11:00:00Z,muy alto,alto,False,43.0,110.0,173.0,"
+        assert z.read("estimaciones/nivel_zona.csv").decode().splitlines()[1] == "la-cascada,2026-11-21T11:00:00Z,muy alto,alto,False,43.0,110.0,173.0,,"
         assert z.read("estimaciones/satelite_goes.csv").decode().splitlines()[1] == "2026-11-21T11:00:00Z,la-cascada,frio_pct,40.0"
         assert "NO son datos oficiales" in z.read("LEEME.txt").decode()
         assert {"regla/umbrales_inundacion.json", "regla/estaciones_danadas.csv"} <= nombres

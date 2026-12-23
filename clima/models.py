@@ -355,7 +355,7 @@ class NivelZona(models.Model):
     nivel = models.CharField(max_length=12)
     instantaneo = models.CharField("nivel instantáneo", max_length=12, blank=True)
     silencio = models.BooleanField(default=False)
-    lluvia = models.JSONField(default=dict)     # R1h, R3h, R24h, R72h
+    lluvia = models.JSONField(default=dict)     # R1h, R3h, R6h (desde la regla 0.3), R24h, R72h
     anterior = models.CharField("nivel del recolector anterior", max_length=12, blank=True)
     coincide = models.BooleanField(null=True)   # None: no había con qué comparar
 

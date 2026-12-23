@@ -2,6 +2,13 @@
 
 Registro corto de errores y decisiones, para no repetirlos. Lo más nuevo va arriba. Cada entrada dice qué pasó, por qué importa y qué se hace distinto.
 
+## 2026-12-23 · Ventana de lluvia de 6 horas en la regla del nivel
+
+- **La regla 0.3 suma la lluvia de 6 h (R6h) porque la pidió el Parque Nacional, no porque avise mejor.** Es casi redundante con las de 1, 3 y 24 h: si caen 120 mm en 6 h, en una de las dos mitades ya cayeron 60 en 3 h. Los umbrales salen de tormentas sintéticas, son preliminares y no están calibrados con eventos. *Qué se hace:* la ventana se muestra junto a las otras y ningún texto la presenta como una mejora. La procedencia está en `procedencia_r6h`, en `clima/datos/umbrales_inundacion.json`.
+- **Un umbral de una ventana que el código no calcula se ignora en silencio.** Poner `R6h` en el JSON sin añadirla a `VENTANAS` no daba ningún error. *Qué se hace:* una prueba falla si el JSON nombra una ventana desconocida (`clima/pruebas/prueba_nivel_r6h.py`).
+- **Una zona con umbrales propios no hereda los generales.** La Cascada usa los generales (`niveles[].si_alguno`); la parte alta de Santa Cruz y San Cristóbal llevan los suyos. *Qué se hace:* una ventana nueva se añade en los tres sitios, y la prueba lo comprueba.
+- **Una columna nueva en un CSV público va al final.** `estimaciones/nivel_zona.csv` ya lo leen otros: `R6h` va después de `R72h` y queda vacía en lo calculado antes de la versión 0.3.
+
 ## 2026-12-01 · Mudanza al servidor estándar
 
 - **La imagen se construye con las versiones exactas de producción.** `requisitos.txt` solo tenía rangos (`>=`): construir hoy en el servidor nuevo habría traído otras versiones que las que corren desde el 28-nov. *Qué se hace:* `requisitos-fijos.txt` es el `pip freeze` de la imagen de producción y el `Dockerfile` instala de ahí. Subir una versión es cambiar `requisitos.txt`, construir, probar y volver a congelar.
