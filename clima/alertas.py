@@ -83,6 +83,16 @@ def revisar(ahora=None):
     return [a for a in (_lluvia(ahora) + _pronostico(ahora) + _mar(ahora) + _oficiales(ahora) + _resumen_de_la_noche(ahora)) if a]
 
 
+def _medido(R):
+    """«32 mm en la última hora, 48 en tres horas y 60 en seis horas». Una ventana solo se nombra si suma algo a la anterior."""
+    partes, previo = [f"{round(R['R1h'])} mm en la última hora"], R["R1h"]
+    for k, texto in (("R3h", "tres horas"), ("R6h", "seis horas")):
+        if R.get(k) and R[k] > previo + 1:
+            partes.append(f"{round(R[k])} en {texto}")
+            previo = R[k]
+    return partes[0] if len(partes) == 1 else f"{', '.join(partes[:-1])} y {partes[-1]}"
+
+
 def _lluvia(ahora):
     from reportes import clima as panel
 
@@ -103,7 +113,7 @@ def _lluvia(ahora):
     for isla, (intensidad, z) in peor.items():
         R = z.get("R") or {}
         muy = intensidad == "muy alto"
-        medido = f"{round(R['R1h'])} mm en la última hora" + (f" y {round(R['R3h'])} en tres horas" if R.get("R3h") and R["R3h"] > R["R1h"] + 1 else "")
+        medido = _medido(R)
         salida.append(emitir("lluvia", isla, f"lluvia:{isla}:{intensidad}:{bloque}", f"Llueve {'muy ' if muy else ''}fuerte en {ZONAS[isla]}",
                              f"{z.get('zona', '')}: {medido}. Medición preliminar, no oficial.",
                              f"/clima/?zona={z['id']}", urgente=muy, ahora=ahora))

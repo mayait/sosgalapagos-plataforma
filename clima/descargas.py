@@ -75,7 +75,8 @@ clima_galapagos_todo.zip         TODO en un archivo, se rehace cada noche (~02:0
     LEEME.txt, estaciones.csv, historico_lluvia_diaria.csv
     mediciones/clima_galapagos_AAAA-MM.csv   lo mismo que los ZIP del mes (ver abajo)
     estimaciones/nivel_zona.csv              nivel calculado cada 5 min: zona, calculado_utc,
-                                             nivel, instantaneo, silencio, R1h, R3h, R24h, R72h (mm)
+                                             nivel, instantaneo, silencio, R1h, R3h, R24h, R72h, R6h (mm;
+                                             R6h vacía antes de la versión 0.3 de la regla)
     estimaciones/nivel_manual.csv            niveles subidos a mano por reportes de campo
     estimaciones/pronostico_publicado.csv    probabilidad de superar 10, 20 y 50 mm en el día
     estimaciones/pronostico_modelos.csv      lluvia del día que dio cada modelo (mm de modelo)
@@ -194,8 +195,8 @@ def publicar_todo(carpeta=None):
                  f"""SELECT {TS.format("o.ts")}, e.fuente, e.codigo, o.variable, o.valor FROM clima_observacion o JOIN clima_estacion e ON e.id = o.estacion_id
                      WHERE o.ts >= %s AND o.ts < %s AND e.fuente = ANY(%s) AND o.variable <> 'lluvia_dia_mm'
                      ORDER BY o.ts, e.fuente, e.codigo, o.variable""", [inicio, fin, list(DE_ESTACION)])
-        _csv(z, "estimaciones/nivel_zona.csv", ["zona", "calculado_utc", "nivel", "instantaneo", "silencio", "R1h", "R3h", "R24h", "R72h"],
-             f"""SELECT zona, {TS.format("calculado")}, nivel, instantaneo, silencio, lluvia->>'R1h', lluvia->>'R3h', lluvia->>'R24h', lluvia->>'R72h'
+        _csv(z, "estimaciones/nivel_zona.csv", ["zona", "calculado_utc", "nivel", "instantaneo", "silencio", "R1h", "R3h", "R24h", "R72h", "R6h"],  # R6h al final: no mueve las columnas de quien ya lo lee
+             f"""SELECT zona, {TS.format("calculado")}, nivel, instantaneo, silencio, lluvia->>'R1h', lluvia->>'R3h', lluvia->>'R24h', lluvia->>'R72h', lluvia->>'R6h'
                  FROM {t(NivelZona)} ORDER BY calculado, zona""")
         _csv(z, "estimaciones/nivel_manual.csv", ["zona", "nivel", "desde_utc", "hasta_utc"],
              f"SELECT zona, nivel, {TS.format('desde')}, {TS.format('hasta')} FROM {t(NivelManual)} ORDER BY desde")

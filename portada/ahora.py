@@ -40,7 +40,7 @@ ZONAS = [
 
 # Barra de 4 tramos, con la escala de /clima/: «bajo» gris, «medio» rosa, «alto» rojo, «muy alto» granate. Sin verde.
 TRAMOS = {"bajo": (1, "bajo"), "medio": (2, "medio"), "alto": (3, "alto"), "muy alto": (4, "muy-alto")}
-VENTANA_TXT = {"R72h": "en 3 días", "R24h": "en 24 h", "R3h": "en las últimas 3 h", "R1h": "en la última hora"}
+VENTANA_TXT = {"R72h": "en 3 días", "R24h": "en 24 h", "R6h": "en las últimas 6 h", "R3h": "en las últimas 3 h", "R1h": "en la última hora"}
 
 
 def mm(valor):
@@ -69,7 +69,7 @@ def _ventana_que_dispara(zona, regla, umbrales_de):
     factor = zona.get("factor") or 1.0
     umbrales = umbrales_de(zona.get("_regla") or {}, nv)
     # De la más larga a la más corta: la lluvia de varios días es la que explica un nivel alto sin lluvia ahora.
-    for k in ("R72h", "R24h", "R3h", "R1h"):
+    for k in ("R72h", "R24h", "R6h", "R3h", "R1h"):
         u = umbrales.get(k)
         if u is not None and R.get(k) is not None and R[k] >= u * (1.0 if k == "R72h" else factor):
             return k

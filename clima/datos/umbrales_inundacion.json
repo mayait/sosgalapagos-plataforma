@@ -1,6 +1,6 @@
 {
- "version": "0.2-preliminar",
- "fecha": "2026-11-02",
+ "version": "0.3-preliminar",
+ "fecha": "2026-12-23",
  "advertencia": "Nivel preliminar y no oficial, calculado por SOS Galápagos con la lluvia medida y un estudio técnico preliminar que tiene dos eventos de referencia (30-oct y 21-nov de 2026). No es una alerta oficial: siga siempre las indicaciones del COE, la SNGR y el ECU 911.",
  "niveles": [
   {
@@ -9,6 +9,7 @@
    "si_alguno": {
     "R1h": 45,
     "R3h": 90,
+    "R6h": 110,
     "R24h": 150
    },
    "probabilidad": "muy probable"
@@ -19,6 +20,7 @@
    "si_alguno": {
     "R1h": 30,
     "R3h": 60,
+    "R6h": 75,
     "R24h": 100
    },
    "probabilidad": "probable"
@@ -29,6 +31,7 @@
    "si_alguno": {
     "R1h": 15,
     "R3h": 30,
+    "R6h": 45,
     "R24h": 50
    },
    "probabilidad": "posible"
@@ -127,18 +130,21 @@
     "muy alto": {
      "R1h": 45,
      "R3h": 90,
+     "R6h": 110,
      "R24h": 150,
      "R72h": 320
     },
     "alto": {
      "R1h": 30,
      "R3h": 60,
+     "R6h": 75,
      "R24h": 100,
      "R72h": 200
     },
     "medio": {
      "R1h": 15,
      "R3h": 30,
+     "R6h": 45,
      "R24h": 50,
      "R72h": 120
     }
@@ -198,16 +204,19 @@
     "muy alto": {
      "R1h": 80,
      "R3h": 140,
+     "R6h": 210,
      "R24h": 330
     },
     "alto": {
      "R1h": 55,
      "R3h": 95,
+     "R6h": 145,
      "R24h": 230
     },
     "medio": {
      "R1h": 20,
      "R3h": 35,
+     "R6h": 50,
      "R24h": 80
     }
    },
@@ -250,5 +259,13 @@
   "desde_nivel": "alto",
   "nivel": "muy alto",
   "horas": 8
+ },
+ "procedencia_r6h": {
+  "fecha": "2026-12-23",
+  "estado": "preliminar y no oficial",
+  "por_que": "El Parque Nacional Galápagos pidió añadir la lluvia acumulada en 6 h. Es casi redundante con las ventanas de 1, 3 y 24 h y no se añade como mejora del aviso.",
+  "de_donde_salen": "500 tormentas sintéticas por isla con el modelo 2D, contrastadas con la lluvia medida entre ago-2024 y dic-2026 (sosgalapagos-datos, clima/docs/umbrales-la-cascada.md y clima/docs/propuesta_umbrales_r6h.json).",
+  "calibracion": "R6h no está calibrada con eventos en ninguna zona. En La Cascada se contrastó con los dos desbordamientos conocidos (30-oct y 21-nov de 2026); fuera de La Cascada no hay desbordamientos con hora conocida con qué contrastarla.",
+  "por_decidir": "«muy alto» de La Cascada: 110 mm (el criterio da 110 con la red del estudio y 120 con la de hoy). Se cambia en un solo sitio: niveles → «muy alto» → si_alguno → R6h."
  }
 }

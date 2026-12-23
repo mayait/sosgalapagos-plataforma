@@ -7,11 +7,16 @@ v0.2), copiada sin cambiar la lógica: solo cambia de dónde lee. Mientras dure 
 (docs/plan-clima.md, etapa 3) los dos corren a la vez y se comparan en cada pasada.
 
 Regla: R_v = máximo, entre las estaciones válidas, de (peso × lluvia en la ventana v), con
-v en 1 h, 3 h, 24 h (y 72 h donde hay umbral). Una estación es válida si tiene 80 % de
+v en 1 h, 3 h, 6 h, 24 h (y 72 h donde hay umbral). Una estación es válida si tiene 80 % de
 cobertura en las ventanas cortas y no marca 0 mm en 3 h mientras otra marca 10 mm o más. Con
 suelo húmedo los umbrales bajan un 20 %. El nivel se mantiene 8 horas. Si las estaciones
 callan cuando el nivel era «alto» o más, pasa a «muy alto». Sin estaciones válidas ni alerta
 previa: «sin datos», nunca «bajo». Los sensores marcados como dañados no se usan.
+
+La ventana de 6 h (R6h) se añadió el 23-dic-2026 a pedido del Parque Nacional Galápagos. Es casi
+redundante con las de 1, 3 y 24 h: no mejora el aviso (ver «procedencia_r6h» en el JSON). No cuenta
+para la cobertura mínima: con un corte de transmisión se queda corta, nunca larga.
+Una ventana que no esté en VENTANAS se ignora aunque el JSON le ponga umbral: hay una prueba que lo vigila.
 
 Lo que cambia respecto del original:
 - las mediciones salen de clima_observacion; las corridas, de clima_corrida (solo las horas que
@@ -29,7 +34,7 @@ UTC = dt.timezone.utc
 REGLA = json.loads((Path(__file__).resolve().parent / "datos" / "umbrales_inundacion.json").read_text())
 FRESCURA_MAX_MIN = REGLA.get("frescura_max_min", 30)  # estación usable si su último dato tiene ≤ 30 min
 SILENCIO_MIN = REGLA.get("silencio_min", 60)  # zona «callada» si ninguna estación mandó nada en 60 min
-VENTANAS = (("R1h", 1), ("R3h", 3), ("R24h", 24), ("R72h", 72))  # R72h: saturación (solo zonas con umbral)
+VENTANAS = (("R1h", 1), ("R3h", 3), ("R6h", 6), ("R24h", 24), ("R72h", 72))  # R72h: saturación (solo zonas con umbral)
 PASO_EVAL_MIN = 5  # el nivel se evalúa cada 5 min para la persistencia y el silencio
 PASO_MIN = {"ierse": 5, "gsc": 5, "inamhi": 5, "weatherlink": 5, "tempest": 5, "ambient": 5, "wunderground": 5}  # resolución esperada por fuente
 
